@@ -20,7 +20,7 @@ use crate::net::LinkHandle;
 use crate::net::PeerId;
 use crate::primary::{Decision, Destination, Host, PeerEvent, PrimaryCore, PrimaryOptions};
 use crate::protocol::{ClipHeader, ClipImage, ImageFormat, Landing, Message, MouseButton, Role};
-use crate::secondary::Emulator;
+use crate::secondary::{Emulator, HiddenCursor, WAKE_NUDGE};
 use crate::services::{self, ClipboardHooks, Services};
 use crate::smooth;
 use crate::status;
@@ -375,6 +375,25 @@ fn current_cursor() -> Option<Point> {
         let p = CGEventGetLocation(ev);
         CFRelease(ev);
         Some(Point::new(p.x.round() as i32, p.y.round() as i32))
+    }
+}
+
+fn mouse_button_down() -> bool {
+    // SAFETY: lecture de l'état des boutons.
+    (0..3).any(|b| unsafe { CGEventSourceButtonState(SOURCE_HID_STATE, b) })
+}
+
+/// Sans cette propriété, macOS ne laisse masquer le curseur qu'à
+/// l'application au premier plan.
+fn allow_hiding_from_background() {
+    if let (Some(conn), Some(set_prop)) = (syms().cgs_default, syms().cgs_set_prop) {
+        let key = cf_string(c"SetsCursorInBackground");
+        // SAFETY: connexion de ce processus, chaîne CF valide puis libérée.
+        unsafe {
+            let cid = conn();
+            set_prop(cid, cid, key, kCFBooleanTrue);
+            CFRelease(key);
+        }
     }
 }
 
@@ -1083,6 +1102,14 @@ impl Emulator for MacEmulator {
         }
     }
 
+    fn hide_cursor(&mut self) {
+        on_main_thread(hide_left_cursor);
+    }
+
+    fn show_cursor(&mut self) {
+        on_main_thread(show_left_cursor);
+    }
+
     fn entered(&mut self) {
         self.last_activity = None;
         self.activity();
@@ -1126,7 +1153,7 @@ fn keep_active() {
         CFRelease(name);
         // Événement neutre : déplacement nul du curseur (pas pendant un clic
         // fait sur le Mac lui-même).
-        if (0..3).any(|b| CGEventSourceButtonState(SOURCE_HID_STATE, b)) {
+        if mouse_button_down() {
             return;
         }
         let here = CGEventCreate(null_mut());
@@ -1151,16 +1178,14 @@ fn keep_active() {
 /// curseur bouge vraiment, et un aller-retour immédiat serait fusionné en
 /// un déplacement nul. Le curseur revient donc un peu plus tard.
 fn wake() {
-    const NUDGE: i32 = 3;
     const BACK_AFTER: Duration = Duration::from_millis(250);
     keep_active();
-    // SAFETY: lecture de l'état des boutons.
-    if unsafe { (0..3).any(|b| CGEventSourceButtonState(SOURCE_HID_STATE, b)) } {
+    if mouse_button_down() {
         return;
     }
     let Some(from) = current_cursor() else { return };
     let d = displays().nearest_display(from);
-    let dx = if from.x + NUDGE < d.right { NUDGE } else { -NUDGE };
+    let dx = if from.x + WAKE_NUDGE < d.right { WAKE_NUDGE } else { -WAKE_NUDGE };
     let to = Point::new(from.x + dx, from.y);
     post_wake_move(to, dx);
     let _ = std::thread::Builder::new().name("baskul-wake".into()).spawn(move || {
@@ -1355,14 +1380,9 @@ impl Host for MacHost {
     }
 
     fn hide_cursor(&mut self, _at: Point) {
+        allow_hiding_from_background();
         // SAFETY: appels CoreGraphics depuis le thread principal.
         unsafe {
-            if let (Some(conn), Some(set_prop)) = (syms().cgs_default, syms().cgs_set_prop) {
-                let key = cf_string(c"SetsCursorInBackground");
-                let cid = conn();
-                set_prop(cid, cid, key, kCFBooleanTrue);
-                CFRelease(key);
-            }
             CGAssociateMouseAndMouseCursorPosition(false);
             if !self.hidden {
                 CGDisplayHideCursor(CGMainDisplayID());
@@ -1960,6 +1980,11 @@ define_class!(
         fn bubble_tick(&self, _sender: Option<&AnyObject>) {
             bubble_tick();
         }
+
+        #[unsafe(method(cursorTick:))]
+        fn cursor_tick(&self, _sender: Option<&AnyObject>) {
+            left_cursor_tick(self.mtm());
+        }
     }
 );
 
@@ -2071,6 +2096,73 @@ fn shutdown() {
     std::thread::sleep(Duration::from_millis(150));
 }
 
+unsafe extern "C" {
+    static _dispatch_main_q: c_void;
+    fn dispatch_async_f(queue: *const c_void, context: *mut c_void, work: unsafe extern "C" fn(*mut c_void));
+}
+
+/// Exécute `f` plus tard sur le thread principal, dans l'ordre des appels.
+fn on_main_thread(f: fn(MainThreadMarker)) {
+    unsafe extern "C" fn run(context: *mut c_void) {
+        // SAFETY: `context` est la fonction donnée ci-dessous.
+        let f = unsafe { std::mem::transmute::<*mut c_void, fn(MainThreadMarker)>(context) };
+        if let Some(mtm) = MainThreadMarker::new() {
+            autoreleasepool(|_| f(mtm));
+        }
+    }
+    // SAFETY: file d'attente principale de libdispatch ; une fonction n'a pas de durée de vie.
+    unsafe { dispatch_async_f(&raw const _dispatch_main_q, f as *mut c_void, run) };
+}
+
+// ---------------------------------------------------------------------------
+// Machine pilotée : curseur masqué quand le clavier et la souris la quittent
+// ---------------------------------------------------------------------------
+
+thread_local! {
+    static LEFT_CURSOR: RefCell<HiddenCursor> = const { RefCell::new(HiddenCursor::new()) };
+    static LEFT_CURSOR_TIMER: RefCell<Option<Retained<NSTimer>>> = const { RefCell::new(None) };
+}
+
+/// macOS le réaffiche de lui-même si Baskul s'arrête.
+fn hide_left_cursor(_mtm: MainThreadMarker) {
+    let Some(controller) = ui_value(|u| u._controller.clone()) else { return };
+    if !LEFT_CURSOR.with(|c| c.borrow_mut().hide()) {
+        return;
+    }
+    allow_hiding_from_background();
+    // SAFETY: appel CoreGraphics depuis le thread principal.
+    unsafe { CGDisplayHideCursor(CGMainDisplayID()) };
+    // SAFETY: minuterie répétée ciblant `cursorTick:` sur notre contrôleur.
+    let timer = unsafe {
+        NSTimer::scheduledTimerWithTimeInterval_target_selector_userInfo_repeats(
+            HiddenCursor::POLL.as_secs_f64(),
+            &controller,
+            sel!(cursorTick:),
+            None,
+            true,
+        )
+    };
+    LEFT_CURSOR_TIMER.with(|t| *t.borrow_mut() = Some(timer));
+}
+
+fn show_left_cursor(_mtm: MainThreadMarker) {
+    if !LEFT_CURSOR.with(|c| c.borrow_mut().show()) {
+        return;
+    }
+    if let Some(timer) = LEFT_CURSOR_TIMER.with(|t| t.borrow_mut().take()) {
+        timer.invalidate();
+    }
+    // SAFETY: appel CoreGraphics depuis le thread principal.
+    unsafe { CGDisplayShowCursor(CGMainDisplayID()) };
+}
+
+fn left_cursor_tick(mtm: MainThreadMarker) {
+    let has_moved = current_cursor().is_some_and(|p| LEFT_CURSOR.with(|c| c.borrow_mut().has_moved(p)));
+    if has_moved || mouse_button_down() {
+        show_left_cursor(mtm);
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Bulle d'arrivée
 // ---------------------------------------------------------------------------
@@ -2093,24 +2185,13 @@ thread_local! {
     static BUBBLE_FADING: Cell<bool> = const { Cell::new(false) };
 }
 
-unsafe extern "C" {
-    static _dispatch_main_q: c_void;
-    fn dispatch_async_f(queue: *const c_void, context: *mut c_void, work: unsafe extern "C" fn(*mut c_void));
-}
-
 /// Le clavier et la souris arrivent sur cette machine : son nom s'affiche un
 /// instant près du curseur. Utilisable depuis n'importe quel thread.
 fn request_bubble() {
     if BUBBLE_NAME.get().is_none() {
         return;
     }
-    unsafe extern "C" fn show(_: *mut c_void) {
-        if let Some(mtm) = MainThreadMarker::new() {
-            autoreleasepool(|_| show_bubble(mtm));
-        }
-    }
-    // SAFETY: file d'attente principale de libdispatch, fonction sans contexte.
-    unsafe { dispatch_async_f(&raw const _dispatch_main_q, null_mut(), show) };
+    on_main_thread(show_bubble);
 }
 
 /// Fenêtre de la bulle : sans bordure, ne prend pas le focus, laisse passer

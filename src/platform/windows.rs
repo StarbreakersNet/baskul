@@ -24,7 +24,7 @@ use crate::keymap::{self, *};
 use crate::net::{LinkHandle, PeerId};
 use crate::primary::{Decision, Destination, HookWatch, Host, PeerEvent, PrimaryCore, PrimaryOptions};
 use crate::protocol::{ClipHeader, ClipImage, ImageFormat, Landing, Message, MouseButton, Role};
-use crate::secondary::Emulator;
+use crate::secondary::{Emulator, HiddenCursor, WAKE_NUDGE};
 use crate::services::{self, ClipboardHooks, Services};
 use crate::status;
 use crate::tray::{self, Action, IconStyle};
@@ -107,6 +107,8 @@ const WM_APP_BUBBLE: u32 = WM_APP + 8;
 const WM_APP_WAKE: u32 = WM_APP + 9;
 const WM_APP_GAMEPAD: u32 = WM_APP + 10;
 const WM_APP_MOVE: u32 = WM_APP + 11;
+const WM_APP_LEAVE: u32 = WM_APP + 12;
+const WM_APP_ENTER: u32 = WM_APP + 13;
 
 /// Marque des entrées injectées par Baskul pour l'activité partagée : son
 /// propre crochet les laisse passer sans les traiter.
@@ -115,6 +117,7 @@ const BASKUL_INPUT: usize = 0x4241_5343; // "BASC"
 const TIMER_WATCHDOG: usize = 1;
 const TIMER_REHOOK: usize = 2;
 const TIMER_BUBBLE: usize = 4;
+const TIMER_CURSOR: usize = 5;
 
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 const RUN_VALUE: &str = "Baskul";
@@ -1112,12 +1115,11 @@ fn keep_active() {
 /// (un aller-retour immédiat passerait inaperçu). Le curseur revient donc un
 /// peu plus tard.
 fn wake() {
-    const NUDGE: i32 = 3;
     const BACK_AFTER: Duration = Duration::from_millis(250);
     keep_active();
     let Some(from) = cursor_pos() else { return };
     let d = monitors().nearest_display(from);
-    let to = Point::new(if from.x + NUDGE < d.right { from.x + NUDGE } else { from.x - NUDGE }, from.y);
+    let to = Point::new(if from.x + WAKE_NUDGE < d.right { from.x + WAKE_NUDGE } else { from.x - WAKE_NUDGE }, from.y);
     move_cursor(to, BASKUL_INPUT);
     let _ = std::thread::Builder::new().name("baskul-wake".into()).spawn(move || {
         std::thread::sleep(BACK_AFTER);
@@ -1264,6 +1266,14 @@ impl Emulator for WinEmulator {
         }
     }
 
+    fn hide_cursor(&mut self) {
+        post(WM_APP_LEAVE, 0, 0);
+    }
+
+    fn show_cursor(&mut self) {
+        post(WM_APP_ENTER, 0, 0);
+    }
+
     fn arrived(&mut self) {
         request_bubble();
     }
@@ -1278,6 +1288,57 @@ impl Emulator for WinEmulator {
 
     fn wake(&mut self) {
         wake();
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Machine pilotée : curseur masqué quand le clavier et la souris la quittent
+// ---------------------------------------------------------------------------
+
+thread_local! {
+    static LEFT_CURSOR: RefCell<HiddenCursor> = const { RefCell::new(HiddenCursor::new()) };
+}
+
+/// Place notre fenêtre presque transparente, au curseur invisible, sous le
+/// curseur. Contrairement à la principale, une pilotée ne lui donne pas le
+/// focus : l'application en cours le garde.
+fn cover_cursor() {
+    let Some(at) = cursor_pos() else { return };
+    let hider = CURSOR.with(|c| c.borrow().hider);
+    // SAFETY: lecture de la fenêtre sous le curseur et déplacement de la nôtre.
+    unsafe {
+        if WindowFromPoint(POINT { x: at.x, y: at.y }) != hider {
+            SetWindowPos(hider, HWND_TOPMOST, at.x - 16, at.y - 16, 32, 32, SWP_SHOWWINDOW | SWP_NOACTIVATE);
+        }
+    }
+}
+
+fn hide_left_cursor() {
+    if cursor_hidden_by_app() || !LEFT_CURSOR.with(|c| c.borrow_mut().hide()) {
+        return;
+    }
+    cover_cursor();
+    // SAFETY: minuterie sur notre fenêtre.
+    unsafe { SetTimer(MAIN_HWND.load(Ordering::Acquire), TIMER_CURSOR, HiddenCursor::POLL.as_millis() as u32, None) };
+}
+
+fn show_left_cursor() {
+    if !LEFT_CURSOR.with(|c| c.borrow_mut().show()) {
+        return;
+    }
+    let hider = CURSOR.with(|c| c.borrow().hider);
+    // SAFETY: minuterie et fenêtre de ce thread.
+    unsafe {
+        KillTimer(MAIN_HWND.load(Ordering::Acquire), TIMER_CURSOR);
+        ShowWindow(hider, SW_HIDE);
+    }
+}
+
+fn left_cursor_tick() {
+    if cursor_pos().is_some_and(|p| LEFT_CURSOR.with(|c| c.borrow_mut().has_moved(p))) {
+        show_left_cursor();
+    } else {
+        cover_cursor();
     }
 }
 
@@ -1815,6 +1876,14 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) ->
             do_move(Point::new(w as isize as i32, l as i32));
             0
         }
+        WM_APP_LEAVE => {
+            hide_left_cursor();
+            0
+        }
+        WM_APP_ENTER => {
+            show_left_cursor();
+            0
+        }
         WM_APP_RESTART => {
             handle_action(Action::Restart);
             0
@@ -1847,6 +1916,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) ->
             match w {
                 TIMER_WATCHDOG => watchdog(),
                 TIMER_BUBBLE => bubble_tick(),
+                TIMER_CURSOR => left_cursor_tick(),
                 // Windows peut retirer un hook sans prévenir : on le
                 // réinstalle régulièrement (jamais pendant le pilotage).
                 TIMER_REHOOK
@@ -2127,13 +2197,20 @@ fn bubble_tick() {
 }
 
 unsafe extern "system" fn hider_proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
-    if msg == WM_SETCURSOR {
-        // SAFETY: curseur invisible au-dessus de notre fenêtre.
-        unsafe { SetCursor(null_mut()) };
-        return 1;
+    match msg {
+        WM_SETCURSOR => {
+            // SAFETY: curseur invisible au-dessus de notre fenêtre.
+            unsafe { SetCursor(null_mut()) };
+            1
+        }
+        // Clic fait sur la pilotée elle-même, sans bouger la souris.
+        WM_MOUSEACTIVATE => {
+            show_left_cursor();
+            MA_NOACTIVATE as LRESULT
+        }
+        // SAFETY: traitement par défaut.
+        _ => unsafe { DefWindowProcW(hwnd, msg, w, l) },
     }
-    // SAFETY: traitement par défaut.
-    unsafe { DefWindowProcW(hwnd, msg, w, l) }
 }
 
 fn register_class(name: &[u16], proc_: WNDPROC, hinst: HINSTANCE, with_cursor: bool) {
