@@ -20,7 +20,7 @@ use crate::net::LinkHandle;
 use crate::net::PeerId;
 use crate::primary::{Decision, Destination, Host, PeerEvent, PrimaryCore, PrimaryOptions};
 use crate::protocol::{ClipHeader, ClipImage, ImageFormat, Landing, Message, MouseButton, Role};
-use crate::secondary::{Emulator, HiddenCursor, WAKE_NUDGE};
+use crate::secondary::{Emulator, HiddenCursor, note_injected, wake_path};
 use crate::services::{self, ClipboardHooks, Services};
 use crate::smooth;
 use crate::status;
@@ -40,8 +40,9 @@ use objc2_app_kit::{
     NSPasteboardTypeString, NSPasteboardTypeTIFF, NSPasteboardWriting, NSWorkspace,
 };
 use objc2_foundation::{
-    NSActivityOptions, NSArray, NSData, NSDictionary, NSNumber, NSObjectProtocol, NSPoint, NSProcessInfo, NSRect,
-    NSSize, NSString, NSTimer, NSURL,
+    NSActivityOptions, NSArray, NSData, NSDictionary, NSDistributedNotificationCenter,
+    NSNotificationSuspensionBehavior, NSNumber, NSObjectProtocol, NSPoint, NSProcessInfo, NSRect, NSSize, NSString,
+    NSTimer, NSURL,
 };
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
@@ -135,6 +136,7 @@ unsafe extern "C" {
     fn CGAssociateMouseAndMouseCursorPosition(connected: bool) -> i32;
     fn CGDisplayHideCursor(display: u32) -> i32;
     fn CGDisplayShowCursor(display: u32) -> i32;
+    fn CGSessionCopyCurrentDictionary() -> *mut NSDictionary<NSString, AnyObject>;
     fn CGEventTapCreate(
         tap: u32,
         place: u32,
@@ -1174,27 +1176,95 @@ fn keep_active() {
     }
 }
 
-/// Retour après une absence : l'économiseur d'écran ne se ferme que si le
-/// curseur bouge vraiment, et un aller-retour immédiat serait fusionné en
-/// un déplacement nul. Le curseur revient donc un peu plus tard.
+/// Un réveil déplace le curseur : ce n'est pas la souris de cette machine.
+static WAKING: AtomicBool = AtomicBool::new(false);
+
+static SCREEN_SAVER_ON: AtomicBool = AtomicBool::new(false);
+
+/// Retour après une absence : ferme l'économiseur d'écran, comme si l'on
+/// bougeait la souris de cette machine. Sans économiseur ni verrouillage, le
+/// curseur ne bouge pas : il survolerait les fenêtres de l'utilisateur.
 fn wake() {
-    const BACK_AFTER: Duration = Duration::from_millis(250);
     keep_active();
-    if mouse_button_down() {
+    if !is_screen_covered() || mouse_button_down() {
         return;
     }
     let Some(from) = current_cursor() else { return };
-    let d = displays().nearest_display(from);
-    let dx = if from.x + WAKE_NUDGE < d.right { WAKE_NUDGE } else { -WAKE_NUDGE };
-    let to = Point::new(from.x + dx, from.y);
-    post_wake_move(to, dx);
-    let _ = std::thread::Builder::new().name("baskul-wake".into()).spawn(move || {
-        std::thread::sleep(BACK_AFTER);
-        // Déplacé entre-temps : l'utilisateur est revenu, on n'y touche plus.
-        if current_cursor() == Some(to) {
-            post_wake_move(from, -dx);
-        }
+    if WAKING.swap(true, Ordering::AcqRel) {
+        return;
+    }
+    log::info!("réveil de l'écran");
+    let path = wake_path(from, displays().nearest_display(from));
+    let spawned = std::thread::Builder::new().name("baskul-wake".into()).spawn(move || {
+        follow_wake_path(from, &path);
+        WAKING.store(false, Ordering::Release);
     });
+    if spawned.is_err() {
+        WAKING.store(false, Ordering::Release);
+    }
+}
+
+/// S'arrête dès que le curseur est ailleurs : l'utilisateur est revenu.
+fn follow_wake_path(from: Point, path: &[Point]) {
+    const PAUSE: Duration = Duration::from_millis(16);
+    let mut last = from;
+    for next in path {
+        let is_on_path = current_cursor().is_some_and(|p| p == from || path.contains(&p));
+        if !is_on_path || mouse_button_down() {
+            return;
+        }
+        let is_covered = is_screen_covered();
+        let to = if is_covered { *next } else { from };
+        post_wake_move(to, to.x - last.x);
+        note_injected();
+        last = to;
+        std::thread::sleep(PAUSE);
+        if !is_covered {
+            break;
+        }
+    }
+    // Le dernier déplacement n'est pas toujours appliqué aussitôt.
+    std::thread::sleep(PAUSE * 3);
+}
+
+/// L'économiseur ou l'écran verrouillé cache les fenêtres.
+fn is_screen_covered() -> bool {
+    SCREEN_SAVER_ON.load(Ordering::Acquire) || is_screen_locked()
+}
+
+fn is_screen_locked() -> bool {
+    autoreleasepool(|_| {
+        // SAFETY: fonction sans précondition ; le dictionnaire rendu, ou nul,
+        // nous appartient, et ses clés sont des chaînes.
+        let session = unsafe { Retained::from_raw(CGSessionCopyCurrentDictionary()) };
+        session
+            .and_then(|s| s.objectForKey(&NSString::from_str("CGSSessionScreenIsLocked")))
+            .and_then(|locked| locked.downcast::<NSNumber>().ok())
+            .is_some_and(|locked| locked.boolValue())
+    })
+}
+
+fn watch_screen_saver(controller: &Controller) {
+    let center = NSDistributedNotificationCenter::defaultCenter();
+    let observed = [
+        ("com.apple.screensaver.didstart", sel!(screenSaverStarted:)),
+        ("com.apple.screensaver.didstop", sel!(screenSaverStopped:)),
+        ("com.apple.screenIsUnlocked", sel!(screenSaverStopped:)),
+    ];
+    for (name, selector) in observed {
+        // Baskul n'est jamais l'app active : sans remise immédiate, macOS
+        // garderait ces notifications en attente.
+        // SAFETY: méthodes de `Controller`, qui vit jusqu'à la fin du processus.
+        unsafe {
+            center.addObserver_selector_name_object_suspensionBehavior(
+                controller,
+                selector,
+                Some(&NSString::from_str(name)),
+                None,
+                NSNotificationSuspensionBehavior::DeliverImmediately,
+            );
+        }
+    }
 }
 
 /// Déplacement du curseur marqué : la capture de la machine principale le
@@ -1985,6 +2055,16 @@ define_class!(
         fn cursor_tick(&self, _sender: Option<&AnyObject>) {
             left_cursor_tick(self.mtm());
         }
+
+        #[unsafe(method(screenSaverStarted:))]
+        fn screen_saver_started(&self, _notification: &AnyObject) {
+            SCREEN_SAVER_ON.store(true, Ordering::Release);
+        }
+
+        #[unsafe(method(screenSaverStopped:))]
+        fn screen_saver_stopped(&self, _notification: &AnyObject) {
+            SCREEN_SAVER_ON.store(false, Ordering::Release);
+        }
     }
 );
 
@@ -2157,6 +2237,9 @@ fn show_left_cursor(_mtm: MainThreadMarker) {
 }
 
 fn left_cursor_tick(mtm: MainThreadMarker) {
+    if WAKING.load(Ordering::Acquire) {
+        return;
+    }
     let has_moved = current_cursor().is_some_and(|p| LEFT_CURSOR.with(|c| c.borrow_mut().has_moved(p)));
     if has_moved || mouse_button_down() {
         show_left_cursor(mtm);
@@ -2572,6 +2655,7 @@ pub fn start(settings: Settings, config_path: PathBuf, args: Args) {
             ax_trusted: unsafe { AXIsProcessTrusted() },
         })
     });
+    watch_screen_saver(&controller);
     PERMISSIONS_MISSING.store(!permissions_ok, Ordering::Release);
     tray::changed();
     ui_tick(mtm);
