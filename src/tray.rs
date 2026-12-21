@@ -8,7 +8,7 @@
 
 use crate::i18n;
 use crate::icon::{self, Style, Tone};
-use crate::protocol::{Role, SwitchTo};
+use crate::protocol::{Landing, Role, SwitchTo};
 use crate::{services, status};
 use std::sync::{Mutex, OnceLock};
 
@@ -188,14 +188,14 @@ pub fn model() -> Option<Model> {
 }
 
 /// Machine pilotée : demande à la machine principale de reprendre le clavier
-/// et la souris (comme `baskul switch primary`). Appelable depuis n'importe
-/// quel thread.
+/// et la souris. Dans un thread à part : la réponse peut tarder.
 pub fn return_to_primary() {
-    if let Some((_, switch)) = services::switch_handler().as_ref() {
-        if let Err(e) = switch(SwitchTo::Primary) {
+    let Some(switcher) = services::switcher() else { return };
+    let _ = std::thread::Builder::new().name("baskul-return".into()).spawn(move || {
+        if let Err(e) = switcher.switch(SwitchTo::Primary, Landing::default()) {
             log::warn!("retour sur la machine principale impossible : {e}");
         }
-    }
+    });
 }
 
 /// Choix du menu, par son identifiant.

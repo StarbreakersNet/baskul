@@ -37,7 +37,7 @@ export const daemonClient = {
   pollCapture: () => invoke<CaptureState>("capture_hotkey", { action: "poll" }),
   cancelCapture: () => invoke("capture_hotkey", { action: "cancel" }),
   network: () => invoke<NetworkInfo>("network_info"),
-  /** `to` : "primary", "here", "next" ou le nom d'une pilotée */
+  /** `to` : "here" ou le nom d'une machine */
   switchTo: (to: string) => invoke("switch_to", { to }),
   checkUpdate: () => invoke<UpdateInfo>("update_action", { action: "check" }),
   installUpdate: () => invoke<UpdateInfo>("update_action", { action: "install" }),

@@ -39,6 +39,11 @@
       "nameTaken": "another controlled computer is already named “{name}”: change its “Display name”",
       "edgesPaused": "edge switching paused ({program})"
     },
+    "switch": {
+      "unknownName": "no computer is named \"{name}\" (connected: {machines})",
+      "ambiguousName": "several computers are named \"{name}\" ({machines}): type the exact name or change a \"Display name\"",
+      "noReply": "the main computer did not answer"
+    },
     "notify": {
       "connected": "\"{peer}\" connected",
       "disconnected": "\"{peer}\" disconnected",
@@ -385,7 +390,7 @@
         },
         "configFile": "Configuration file",
         "commands": "Commands",
-        "commandsHelp": "For other apps (Keyboard Maestro, Shortcuts, AutoHotkey…): the keyboard and mouse move to this computer (here), to the main one (primary), to the next one (next) or to a controlled computer by name (switch Studio); toggle goes back and forth. “status” shows Baskul's state. “Copy” gives the full command, with Baskul's path:",
+        "commandsHelp": "For other apps (Keyboard Maestro, Shortcuts, AutoHotkey…): the keyboard and mouse move to a computer by name, or to this one (here). Add --at 0.5,0.5 to place the pointer at a point on the screen, and --no-bubble to skip the arrival bubble. “status” shows Baskul's state. “Copy” gives the full command, with Baskul's path:",
         "updates": "Automatic updates",
         "updatesHelp": "Looks for new versions and downloads them; a restart installs them."
       },

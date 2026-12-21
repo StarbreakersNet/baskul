@@ -18,8 +18,8 @@ use crate::icon;
 use crate::keymap::{self, *};
 use crate::net::LinkHandle;
 use crate::net::PeerId;
-use crate::primary::{Decision, Host, PeerEvent, PrimaryCore, PrimaryOptions};
-use crate::protocol::{ClipHeader, ClipImage, ImageFormat, Message, MouseButton, Role, SwitchTo};
+use crate::primary::{Decision, Destination, Host, PeerEvent, PrimaryCore, PrimaryOptions};
+use crate::protocol::{ClipHeader, ClipImage, ImageFormat, Landing, Message, MouseButton, Role};
 use crate::secondary::Emulator;
 use crate::services::{self, ClipboardHooks, Services};
 use crate::smooth;
@@ -61,6 +61,7 @@ type CGEventSourceRef = *mut c_void;
 type CFTypeRef = *const c_void;
 type CFDataRef = *const c_void;
 type CFStringRef = *const c_void;
+type CFUUIDRef = *const c_void;
 type CFMachPortRef = *mut c_void;
 type CFRunLoopRef = *mut c_void;
 type CFRunLoopSourceRef = *mut c_void;
@@ -166,6 +167,8 @@ unsafe extern "C" {
     fn CFDataGetBytePtr(d: CFDataRef) -> *const u8;
     fn CFDataCreate(alloc: *const c_void, bytes: *const u8, len: isize) -> CFDataRef;
     fn CFStringCreateWithCString(alloc: *const c_void, s: *const c_char, encoding: u32) -> CFStringRef;
+    fn CFStringGetCString(s: CFStringRef, buffer: *mut c_char, size: isize, encoding: u32) -> u8;
+    fn CFUUIDCreateString(alloc: *const c_void, uuid: CFUUIDRef) -> CFStringRef;
     fn CFRunLoopGetMain() -> CFRunLoopRef;
     fn CFRunLoopWakeUp(rl: CFRunLoopRef);
     fn CFRunLoopAddSource(rl: CFRunLoopRef, source: CFRunLoopSourceRef, mode: CFStringRef);
@@ -178,6 +181,11 @@ unsafe extern "C" {
     fn CFMachPortCreateRunLoopSource(alloc: *const c_void, port: CFMachPortRef, order: isize) -> CFRunLoopSourceRef;
     static kCFRunLoopCommonModes: CFStringRef;
     static kCFBooleanTrue: CFTypeRef;
+}
+
+#[cfg_attr(target_os = "macos", link(name = "ColorSync", kind = "framework"))]
+unsafe extern "C" {
+    fn CGDisplayCreateUUIDFromDisplayID(display: u32) -> CFUUIDRef;
 }
 
 #[cfg_attr(target_os = "macos", link(name = "IOKit", kind = "framework"))]
@@ -370,25 +378,54 @@ fn current_cursor() -> Option<Point> {
     }
 }
 
-fn displays() -> Layout {
+fn active_displays() -> Vec<u32> {
     let mut ids = [0u32; 16];
     let mut n = 0u32;
     // SAFETY: tableau de 16 identifiants.
     let err = unsafe { CGGetActiveDisplayList(ids.len() as u32, ids.as_mut_ptr(), &mut n) };
-    if err != 0 {
-        return Layout::default();
-    }
-    let rects = ids[..n as usize]
-        .iter()
-        .map(|id| {
-            // SAFETY: identifiant d'écran actif.
-            let b = unsafe { CGDisplayBounds(*id) };
-            let l = b.origin.x.round() as i32;
-            let t = b.origin.y.round() as i32;
-            Rect::new(l, t, l + b.size.width.round() as i32, t + b.size.height.round() as i32)
-        })
-        .collect();
-    Layout::new(rects)
+    if err != 0 { Vec::new() } else { ids[..n as usize].to_vec() }
+}
+
+fn display_rect(display: u32) -> Rect {
+    // SAFETY: fonction sans précondition (rectangle vide si l'écran est inconnu).
+    let b = unsafe { CGDisplayBounds(display) };
+    let l = b.origin.x.round() as i32;
+    let t = b.origin.y.round() as i32;
+    Rect::new(l, t, l + b.size.width.round() as i32, t + b.size.height.round() as i32)
+}
+
+fn displays() -> Layout {
+    Layout::new(active_displays().into_iter().map(display_rect).collect())
+}
+
+/// Identifiant d'un écran, le même après un rebranchement.
+fn display_uuid(display: u32) -> Option<String> {
+    let mut buffer = [0u8; 64];
+    // SAFETY: objets CF vérifiés puis libérés ; la taille donnée est celle du tampon.
+    let copied = unsafe {
+        let uuid = CGDisplayCreateUUIDFromDisplayID(display);
+        if uuid.is_null() {
+            return None;
+        }
+        let text = CFUUIDCreateString(null(), uuid);
+        CFRelease(uuid);
+        if text.is_null() {
+            return None;
+        }
+        let copied = CFStringGetCString(text, buffer.as_mut_ptr().cast(), buffer.len() as isize, CF_UTF8);
+        CFRelease(text);
+        copied != 0
+    };
+    let text = std::ffi::CStr::from_bytes_until_nul(&buffer).ok()?;
+    copied.then(|| text.to_string_lossy().into_owned())
+}
+
+/// Écran désigné par son UUID, ou par son numéro `CGDirectDisplayID`.
+fn find_display(id: &str) -> Option<Rect> {
+    let is_named = |display: u32| {
+        display.to_string() == id || display_uuid(display).is_some_and(|uuid| uuid.eq_ignore_ascii_case(id))
+    };
+    active_displays().into_iter().find(|display| is_named(*display)).map(display_rect)
 }
 
 /// Le Mac utilise-t-il un clavier ISO (claviers européens) ?
@@ -919,6 +956,10 @@ impl Emulator for MacEmulator {
         displays()
     }
 
+    fn find_display(&mut self, id: &str) -> Option<Rect> {
+        find_display(id)
+    }
+
     fn move_to(&mut self, p: Point, dx: i32, dy: i32) {
         self.activity();
         self.pos = p;
@@ -1298,6 +1339,19 @@ impl Host for MacHost {
 
     fn cursor(&self) -> Point {
         current_cursor().unwrap_or_else(|| self.layout.bounds().center())
+    }
+
+    fn find_display(&self, id: &str) -> Option<Rect> {
+        find_display(id)
+    }
+
+    fn move_cursor(&mut self, pos: Point) {
+        // SAFETY: appels CoreGraphics sans précondition. Le second lève la
+        // pause des événements de la souris qui suit un déplacement forcé.
+        unsafe {
+            CGWarpMouseCursorPosition(CGPoint { x: pos.x as f64, y: pos.y as f64 });
+            CGAssociateMouseAndMouseCursorPosition(true);
+        }
     }
 
     fn hide_cursor(&mut self, _at: Point) {
@@ -1831,7 +1885,9 @@ fn handle_action(action: Action) {
     };
     match action {
         Action::ReturnHere => with_core(&|s| s.core.return_home(&mut s.host)),
-        Action::GoTo(name) => with_core(&|s| s.core.switch_to(&mut s.host, None, SwitchTo::Client(name.clone()))),
+        Action::GoTo(name) => with_core(&|s| {
+            s.core.switch_to(&mut s.host, Destination::Client(name.clone()), Landing::default());
+        }),
         Action::ReturnToPrimary => tray::return_to_primary(),
         Action::ToggleLock => with_core(&|s| {
             s.core.toggle_lock();

@@ -160,7 +160,7 @@ fn outdated() -> Vec<String> {
 
 /// Une mise à jour de toutes les machines aurait un effet.
 pub fn is_available() -> bool {
-    let is_primary = services::switch_handler().as_ref().is_some_and(|(role, _)| *role == Role::Primary);
+    let is_primary = services::switcher().is_some_and(|s| s.role == Role::Primary);
     let has_peers = services::link().is_some_and(|l| !l.peers().is_empty());
     is_primary && has_peers && !is_running() && (update::ready_version().is_some() || !outdated().is_empty())
 }
@@ -186,7 +186,7 @@ pub fn info() -> Value {
 /// Lance la mise à jour de toutes les machines connectées, celle-ci comprise.
 pub fn launch() -> Result<(), String> {
     let link = services::link().ok_or_else(|| i18n::t("update.primaryOnly"))?;
-    if !services::switch_handler().as_ref().is_some_and(|(role, _)| *role == Role::Primary) {
+    if !services::switcher().is_some_and(|s| s.role == Role::Primary) {
         return Err(i18n::t("update.primaryOnly"));
     }
     {

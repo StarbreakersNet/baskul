@@ -12,11 +12,11 @@
 
 use crate::capture;
 use crate::config::{MachineCfg, MediaKeys, Placement};
-use crate::geometry::{Layout, Point};
+use crate::geometry::{Layout, Point, Rect};
 use crate::hotkey::Hotkey;
 use crate::keymap;
 use crate::net::PeerId;
-use crate::protocol::{Edge, Message, MouseButton, SwitchTo};
+use crate::protocol::{Edge, Landing, Message, MouseButton};
 use crate::status;
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
@@ -66,17 +66,28 @@ pub enum PeerEvent {
     /// Fin d'un délai de grâce (voir `RECONNECT_GRACE`) : on vérifie si la
     /// pilotée en cours est revenue.
     GraceOver,
-    /// Commande `baskul switch`, lancée ici (`from` : `None`) ou sur une
-    /// pilotée.
+    /// Commande `baskul switch`, lancée ici ou sur une pilotée.
     Switch {
-        from: Option<PeerId>,
-        to: SwitchTo,
+        to: Destination,
+        landing: Landing,
     },
     /// L'utilisateur est actif sur une pilotée (son propre clavier ou
     /// trackpad).
     UserActive {
         from: PeerId,
     },
+}
+
+/// Machine où envoyer le clavier et la souris.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Destination {
+    Primary,
+    /// Pilotée, par son nom.
+    Client(String),
+    /// Dernière pilotée utilisée (à défaut, la première connectée).
+    LastClient,
+    /// Machine suivante : la principale, puis les pilotées dans l'ordre.
+    Next,
 }
 
 /// Coupure pendant que l'on pilote une machine : on attend ce délai avant de
@@ -121,12 +132,16 @@ pub trait Host {
     /// Écrans locaux (mis en cache par la plateforme).
     fn layout(&self) -> &Layout;
     fn cursor(&self) -> Point;
+    /// Écran désigné par un identifiant propre au système (voir `Spot`).
+    fn find_display(&self, id: &str) -> Option<Rect>;
     /// Le curseur part sur une pilotée. `at` : position actuelle du curseur.
     /// La plateforme cache le curseur et peut le recentrer, puis appeler
     /// `PrimaryCore::on_warped`.
     fn hide_cursor(&mut self, at: Point);
     /// Le curseur revient : le placer en `pos` et le réafficher.
     fn show_cursor(&mut self, pos: Point);
+    /// Place en `pos` le curseur, déjà sur cette machine.
+    fn move_cursor(&mut self, pos: Point);
     fn send(&mut self, to: PeerId, msg: Message);
     /// L'utilisateur est actif sans que ce système le voie (clavier et souris
     /// envoyés à une pilotée, ou utilisés directement sur celle-ci) :
@@ -597,17 +612,17 @@ impl PrimaryCore {
         let matches = |hk: &Option<Hotkey>| hk.as_ref().is_some_and(|hk| hk.matches(code, &self.pressed));
         if self.is_remote() && matches(&self.opts.return_hotkey) {
             log::info!("raccourci : retour sur la machine principale");
-            self.come_back(host);
+            self.return_home(host);
             return Target::Consumed;
         }
         if !self.is_remote() && matches(&self.opts.switch_hotkey) && self.is_connected() {
             log::info!("raccourci : passage sur une pilotée");
-            self.switch_to(host, None, SwitchTo::LastClient);
+            self.switch_to(host, Destination::LastClient, Landing::default());
             return Target::Consumed;
         }
         if matches(&self.opts.next_hotkey) && self.is_connected() {
             log::info!("raccourci : machine suivante");
-            self.switch_to(host, None, SwitchTo::Next);
+            self.switch_to(host, Destination::Next, Landing::default());
             return Target::Consumed;
         }
         let direct = self
@@ -618,7 +633,7 @@ impl PrimaryCore {
             .map(|p| p.name.clone());
         if let Some(name) = direct {
             log::info!("raccourci : passage sur {name:?}");
-            self.switch_to(host, None, SwitchTo::Client(name));
+            self.switch_to(host, Destination::Client(name), Landing::default());
             return Target::Consumed;
         }
         if matches(&self.opts.lock_hotkey) {
@@ -656,7 +671,7 @@ impl PrimaryCore {
                     // redémarrée) reprend le curseur là où il est.
                     log::info!("reconnexion : reprise du pilotage de {name:?}");
                     self.grace_until = None;
-                    host.send(id, Message::Jump { exits: self.client_exits(&name) });
+                    host.send(id, Message::Jump { exits: self.client_exits(&name), landing: Landing::default() });
                 } else {
                     self.refresh_exits(host);
                 }
@@ -691,7 +706,7 @@ impl PrimaryCore {
                     }
                 }
             }
-            PeerEvent::Switch { from, to } => self.switch_to(host, from, to),
+            PeerEvent::Switch { to, landing } => self.switch_to(host, to, landing),
             PeerEvent::UserActive { from } => {
                 self.keep_active(host);
                 self.notify_clients(host, Some(from));
@@ -747,19 +762,15 @@ impl PrimaryCore {
 
     /// Raccourci ou commande `baskul switch` : le clavier et la souris passent
     /// sur la machine demandée.
-    pub fn switch_to<H: Host>(&mut self, host: &mut H, from: Option<PeerId>, to: SwitchTo) {
+    pub fn switch_to<H: Host>(&mut self, host: &mut H, to: Destination, landing: Landing) {
         let target = match to {
-            SwitchTo::Primary => Machine::Primary,
-            SwitchTo::Client(name) => Machine::Client(name),
-            SwitchTo::LastClient => match self.default_client() {
+            Destination::Primary => Machine::Primary,
+            Destination::Client(name) => Machine::Client(name),
+            Destination::LastClient => match self.default_client() {
                 Some(n) => Machine::Client(n),
                 None => return log::warn!("aucune pilotée connectée"),
             },
-            SwitchTo::Sender => match from.and_then(|id| self.name_of(id)) {
-                Some(n) => Machine::Client(n),
-                None => return,
-            },
-            SwitchTo::Next => {
+            Destination::Next => {
                 let mut order = vec![Machine::Primary];
                 order.extend(self.connected_in_order().into_iter().map(Machine::Client));
                 let current = match self.active_client() {
@@ -771,53 +782,67 @@ impl PrimaryCore {
             }
         };
         match target {
-            Machine::Primary => {
-                if self.is_remote() {
-                    log::info!("retour sur la machine principale");
-                    self.come_back(host);
+            Machine::Primary => self.switch_to_primary(host, &landing),
+            Machine::Client(name) => self.switch_to_client(host, &name, landing),
+        }
+    }
+
+    fn switch_to_primary<H: Host>(&mut self, host: &mut H, landing: &Landing) {
+        let at = landing.at.as_ref().map(|spot| host.layout().locate(spot, |id| host.find_display(id)));
+        if self.is_remote() {
+            log::info!("retour sur la machine principale");
+            self.come_back(host, at, landing.bubble);
+        } else if let Some(p) = at {
+            host.move_cursor(p);
+        }
+    }
+
+    fn switch_to_client<H: Host>(&mut self, host: &mut H, name: &str, landing: Landing) {
+        if self.id_of(name).is_none() {
+            log::warn!("{name:?} n'est pas connectée");
+            return;
+        }
+        let exits = self.client_exits(name);
+        match self.active_client().map(str::to_string) {
+            Some(active) if active == name => {
+                if landing.at.is_some() {
+                    let landing = Landing { bubble: false, ..landing };
+                    self.send_to(host, name, Message::Jump { exits, landing });
                 }
             }
-            Machine::Client(name) => {
-                if self.id_of(&name).is_none() {
-                    log::warn!("{name:?} n'est pas connectée");
-                    return;
-                }
-                if self.active_client() == Some(name.as_str()) {
-                    return;
-                }
+            Some(previous) => {
                 log::info!("passage sur {name:?}");
-                let jump = Message::Jump { exits: self.client_exits(&name) };
-                match self.active_client().map(str::to_string) {
-                    Some(previous) => {
-                        // L'ancienne pilotée relâche tout et sait qu'elle n'est
-                        // plus pilotée.
-                        self.send_to(host, &previous, Message::ReleaseAll);
-                        self.hand_over(host, &name, jump);
-                    }
-                    None => {
-                        let cur = host.cursor();
-                        self.go_remote(host, &name, cur, jump);
-                    }
-                }
+                // L'ancienne pilotée relâche tout et sait qu'elle n'est
+                // plus pilotée.
+                self.send_to(host, &previous, Message::ReleaseAll);
+                self.hand_over(host, name, Message::Jump { exits, landing });
+            }
+            None => {
+                log::info!("passage sur {name:?}");
+                let cur = host.cursor();
+                self.go_remote(host, name, cur, Message::Jump { exits, landing });
             }
         }
     }
 
-    /// Ramène le curseur sur la machine principale (menu de l'icône).
+    /// Ramène le curseur là où il a quitté la machine principale.
     pub fn return_home<H: Host>(&mut self, host: &mut H) {
         if self.is_remote() {
-            self.come_back(host);
+            self.come_back(host, None, true);
         }
     }
 
     /// Retour décidé ici (raccourci, menu, commande) : la pilotée relâche tout
     /// et sait qu'elle n'est plus pilotée (son icône change).
-    fn come_back<H: Host>(&mut self, host: &mut H) {
+    fn come_back<H: Host>(&mut self, host: &mut H, at: Option<Point>, bubble: bool) {
         if let Some(name) = self.active_client().map(str::to_string) {
             self.send_to(host, &name, Message::ReleaseAll);
         }
-        let p = self.exit_point;
-        self.force_local(host, p);
+        let p = at.unwrap_or(self.exit_point);
+        self.go_local(host, p);
+        if bubble {
+            host.arrived(p);
+        }
     }
 
     pub fn toggle_lock(&mut self) -> bool {
@@ -894,11 +919,12 @@ fn due(last: Option<Instant>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::geometry::Rect;
     use crate::keymap::*;
+    use crate::protocol::Spot;
 
     const ATELIER: PeerId = 1;
     const SALON: PeerId = 2;
+    const RIGHT_DISPLAY: Rect = Rect::new(1920, 0, 4480, 1440);
 
     struct FakeHost {
         layout: Layout,
@@ -906,6 +932,8 @@ mod tests {
         sent: Vec<(PeerId, Message)>,
         hidden_at: Option<Point>,
         shown_at: Option<Point>,
+        /// Curseur déplacé sans changer de machine.
+        moved_to: Option<Point>,
         /// Signaux d'activité envoyés aux pilotées, et donnés à cette machine.
         user_active_sent: Vec<PeerId>,
         kept_active: usize,
@@ -930,6 +958,12 @@ mod tests {
         }
         fn cursor(&self) -> Point {
             self.cursor
+        }
+        fn find_display(&self, id: &str) -> Option<Rect> {
+            (id == "droite").then_some(RIGHT_DISPLAY)
+        }
+        fn move_cursor(&mut self, pos: Point) {
+            self.moved_to = Some(pos);
         }
         fn hide_cursor(&mut self, at: Point) {
             self.hidden_at = Some(at);
@@ -957,6 +991,14 @@ mod tests {
         }
     }
 
+    fn jump(exits: Vec<Edge>) -> Message {
+        Message::Jump { exits, landing: Landing::default() }
+    }
+
+    fn landing(x: f32, y: f32, display: Option<&str>, bubble: bool) -> Landing {
+        Landing { at: Some(Spot { x, y, display: display.map(str::to_string) }), bubble }
+    }
+
     fn placement(name: &str, x: i32, y: i32) -> Placement {
         Placement { name: name.into(), cell: (x, y), hotkey: None }
     }
@@ -981,6 +1023,7 @@ mod tests {
             sent: vec![],
             hidden_at: None,
             shown_at: None,
+            moved_to: None,
             user_active_sent: vec![],
             kept_active: 0,
             woken: 0,
@@ -1341,7 +1384,7 @@ mod tests {
         // Reconnexion (nouvelle connexion) : la pilotée reprend le curseur.
         core.peer_event(&mut host, PeerEvent::Connected { id: 7, name: "Atelier".into() });
         assert!(core.is_remote());
-        assert_eq!(host.sent, [(7, Message::Jump { exits: vec![Edge::Left] })]);
+        assert_eq!(host.sent, [(7, jump(vec![Edge::Left]))]);
         // Le délai de la coupure passée n'a plus d'effet.
         expire_grace(&mut core);
         core.grace_until = None;
@@ -1398,7 +1441,7 @@ mod tests {
         // Maj reste locale (appui et relâchement), F12 est consommée.
         assert_eq!(d, [Decision::Pass, Decision::Swallow, Decision::Swallow, Decision::Pass]);
         assert!(core.is_remote());
-        assert_eq!(host.to(ATELIER), [Message::Jump { exits: vec![Edge::Left] }]);
+        assert_eq!(host.to(ATELIER), [jump(vec![Edge::Left])]);
         assert_eq!(host.hidden_at, Some(Point::new(700, 300)));
         core.on_warped(Point::new(960, 540));
 
@@ -1460,7 +1503,7 @@ mod tests {
         let f12 = hid_from_name("F12").unwrap();
         press(&mut core, &mut host, &[HID_SHIFT_LEFT, f12]);
         assert!(core.is_remote());
-        assert_eq!(host.to(ATELIER), [Message::Jump { exits: vec![] }]);
+        assert_eq!(host.to(ATELIER), [jump(vec![])]);
     }
 
     #[test]
@@ -1492,15 +1535,15 @@ mod tests {
     #[test]
     fn switch_command_both_ways() {
         let (mut core, mut host) = setup();
-        core.peer_event(&mut host, PeerEvent::Switch { from: None, to: SwitchTo::LastClient });
+        core.switch_to(&mut host, Destination::LastClient, Landing::default());
         assert!(core.is_remote());
-        assert_eq!(host.to(ATELIER), vec![Message::Jump { exits: vec![Edge::Left] }]);
+        assert_eq!(host.to(ATELIER), vec![jump(vec![Edge::Left])]);
         assert_eq!(host.hidden_at, Some(Point::new(700, 300)));
         // Déjà là-bas : rien de plus.
-        core.peer_event(&mut host, PeerEvent::Switch { from: None, to: SwitchTo::Client("Atelier".into()) });
+        core.switch_to(&mut host, Destination::Client("Atelier".into()), Landing::default());
         assert_eq!(host.sent.len(), 1);
         // Retour : la pilotée relâche tout, le curseur revient où il était.
-        core.peer_event(&mut host, PeerEvent::Switch { from: None, to: SwitchTo::Primary });
+        core.switch_to(&mut host, Destination::Primary, Landing::default());
         assert!(!core.is_remote());
         assert_eq!(host.to(ATELIER)[1], Message::ReleaseAll);
         assert_eq!(host.shown_at, Some(Point::new(700, 300)));
@@ -1509,9 +1552,9 @@ mod tests {
     #[test]
     fn switch_command_needs_a_connected_machine() {
         let (mut core, mut host) = setup();
-        core.peer_event(&mut host, PeerEvent::Switch { from: None, to: SwitchTo::Client("Inconnue".into()) });
+        core.switch_to(&mut host, Destination::Client("Inconnue".into()), Landing::default());
         core.peer_event(&mut host, PeerEvent::Disconnected { id: ATELIER });
-        core.peer_event(&mut host, PeerEvent::Switch { from: None, to: SwitchTo::LastClient });
+        core.switch_to(&mut host, Destination::LastClient, Landing::default());
         assert!(!core.is_remote());
         assert!(host.sent.is_empty());
     }
@@ -1574,14 +1617,14 @@ mod tests {
     fn next_machine_cycles_through_connected_ones() {
         let (mut core, mut host) = setup_two();
         let next = |core: &mut PrimaryCore, host: &mut FakeHost| {
-            core.peer_event(host, PeerEvent::Switch { from: None, to: SwitchTo::Next });
+            core.switch_to(host, Destination::Next, Landing::default());
             core.active_client().map(str::to_string)
         };
         assert_eq!(next(&mut core, &mut host).as_deref(), Some("Atelier"));
         assert_eq!(next(&mut core, &mut host).as_deref(), Some("Salon"));
         // En passant d'une pilotée à l'autre, la précédente relâche tout.
         assert!(host.to(ATELIER).contains(&Message::ReleaseAll));
-        assert_eq!(host.to(SALON), [Message::Jump { exits: vec![Edge::Left] }]);
+        assert_eq!(host.to(SALON), [jump(vec![Edge::Left])]);
         assert_eq!(next(&mut core, &mut host), None);
         assert_eq!(host.shown_at, Some(Point::new(700, 300)));
     }
@@ -1603,12 +1646,35 @@ mod tests {
     }
 
     #[test]
-    fn command_from_a_piloted_machine() {
-        let (mut core, mut host) = setup_two();
-        core.peer_event(&mut host, PeerEvent::Switch { from: Some(SALON), to: SwitchTo::Sender });
-        assert_eq!(core.active_client(), Some("Salon"));
-        core.peer_event(&mut host, PeerEvent::Switch { from: Some(SALON), to: SwitchTo::Primary });
-        assert!(!core.is_remote());
+    fn switch_lands_on_a_spot_of_the_primary() {
+        let (mut core, mut host) = setup();
+        core.switch_to(&mut host, Destination::LastClient, Landing::default());
+        core.switch_to(&mut host, Destination::Primary, landing(0.5, 0.25, Some("droite"), false));
+        assert_eq!(host.shown_at, Some(Point::new(3200, 360)));
+        assert_eq!(host.arrivals, 0);
+        // Écran inconnu : l'écran principal.
+        core.switch_to(&mut host, Destination::LastClient, Landing::default());
+        core.switch_to(&mut host, Destination::Primary, landing(1.0, 0.0, Some("débranché"), true));
+        assert_eq!(host.shown_at, Some(Point::new(1919, 0)));
+        assert_eq!(host.arrivals, 1);
+    }
+
+    #[test]
+    fn spot_of_the_active_machine_only_moves_the_cursor() {
+        let (mut core, mut host) = setup();
+        core.switch_to(&mut host, Destination::Primary, landing(0.5, 0.5, None, true));
+        assert_eq!(host.moved_to, Some(Point::new(960, 540)));
+        assert_eq!((host.shown_at, host.arrivals), (None, 0));
+
+        core.switch_to(&mut host, Destination::Client("Atelier".into()), Landing::default());
+        core.switch_to(&mut host, Destination::Client("Atelier".into()), landing(0.1, 0.2, None, true));
+        assert_eq!(
+            host.to(ATELIER),
+            [
+                jump(vec![Edge::Left]),
+                Message::Jump { exits: vec![Edge::Left], landing: landing(0.1, 0.2, None, false) }
+            ]
+        );
     }
 
     #[test]
@@ -1680,7 +1746,7 @@ mod tests {
         core.peer_event(&mut host, PeerEvent::UserActive { from: ATELIER });
         assert_eq!(host.kept_active, 0);
         // Les pilotées décident pour elles-mêmes : elles sont toujours prévenues.
-        core.peer_event(&mut host, PeerEvent::Switch { from: None, to: SwitchTo::Primary });
+        core.switch_to(&mut host, Destination::Primary, Landing::default());
         core.peer_active_at = None;
         host.user_active_sent.clear();
         core.key(&mut host, KEY_A, true);

@@ -8,30 +8,99 @@ use crate::i18n;
 use crate::iface;
 use crate::net::{self, LinkEvent, LinkHandle, NetSettings, PeerId};
 use crate::primary::{ACTIVITY_INTERVAL, PeerEvent, RECONNECT_GRACE, WAKE_AFTER};
-use crate::protocol::{ClipHeader, ClipImage};
-use crate::protocol::{DEFAULT_PORT, Message, Role, SwitchTo, UpdateMessage};
+use crate::protocol::{
+    ClipHeader, ClipImage, DEFAULT_PORT, Landing, Message, Role, SwitchError, SwitchTo, UpdateMessage,
+};
 use crate::secondary::{self, Emulator, SecondaryCore};
-use crossbeam_channel::{Receiver, unbounded};
+use crate::switch;
+use crossbeam_channel::{Receiver, Sender, bounded, unbounded};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-/// Fonction de la commande `baskul switch`, une fois la machine visée connue.
-pub type SwitchFn = Box<dyn Fn(SwitchTo) -> Result<(), String> + Send + Sync>;
+/// Attente de la réponse de la principale à une bascule demandée d'ici.
+const SWITCH_REPLY_TIMEOUT: Duration = Duration::from_secs(3);
 
-/// Rôle de cette machine et fonction de la commande `baskul switch`.
-static SWITCH: Mutex<Option<(Role, SwitchFn)>> = Mutex::new(None);
+type SwitchFn = dyn Fn(SwitchTo, Landing) -> Result<(), String> + Send + Sync;
 
-/// Enregistre la fonction de la commande `baskul switch` (appelée depuis un
-/// autre thread, celui de l'API locale par exemple).
-pub fn set_switch_handler(role: Role, f: impl Fn(SwitchTo) -> Result<(), String> + Send + Sync + 'static) {
-    *SWITCH.lock().unwrap_or_else(|e| e.into_inner()) = Some((role, Box::new(f)));
+/// Commande `baskul switch` sur cette machine.
+#[derive(Clone)]
+pub struct Switcher {
+    pub role: Role,
+    /// Nom de cette machine.
+    pub name: String,
+    run: Arc<SwitchFn>,
 }
 
-/// Rôle de cette machine et fonction de la commande `baskul switch`, une
-/// fois les services démarrés.
-pub fn switch_handler() -> MutexGuard<'static, Option<(Role, SwitchFn)>> {
-    SWITCH.lock().unwrap_or_else(|e| e.into_inner())
+impl Switcher {
+    /// Attend la réponse de la principale sur une pilotée : ne pas appeler
+    /// depuis le thread de l'interface.
+    pub fn switch(&self, to: SwitchTo, landing: Landing) -> Result<(), String> {
+        (self.run)(to, landing)
+    }
+}
+
+static SWITCHER: Mutex<Option<Switcher>> = Mutex::new(None);
+
+fn set_switcher(settings: &Settings, run: impl Fn(SwitchTo, Landing) -> Result<(), String> + Send + Sync + 'static) {
+    let switcher = Switcher { role: settings.role, name: settings.name.clone(), run: Arc::new(run) };
+    *SWITCHER.lock().unwrap_or_else(|e| e.into_inner()) = Some(switcher);
+}
+
+/// `None` tant que les services ne sont pas démarrés.
+pub fn switcher() -> Option<Switcher> {
+    SWITCHER.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+/// Bascules demandées par cette pilotée, en attente de réponse.
+#[derive(Default)]
+struct PendingSwitches {
+    next_id: AtomicU32,
+    waiting: Mutex<HashMap<u32, Sender<Option<SwitchError>>>>,
+}
+
+impl PendingSwitches {
+    fn waiting(&self) -> std::sync::MutexGuard<'_, HashMap<u32, Sender<Option<SwitchError>>>> {
+        self.waiting.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Envoie la demande par `send`, avec son numéro, et attend la réponse.
+    fn request(&self, send: impl FnOnce(u32)) -> Result<(), String> {
+        let id = self.next_id.fetch_add(1, Ordering::Relaxed);
+        let (tx, rx) = bounded(1);
+        self.waiting().insert(id, tx);
+        send(id);
+        let reply = rx.recv_timeout(SWITCH_REPLY_TIMEOUT);
+        self.waiting().remove(&id);
+        match reply {
+            Ok(None) => Ok(()),
+            Ok(Some(error)) => Err(switch::describe(&error)),
+            Err(_) => Err(i18n::t("switch.noReply")),
+        }
+    }
+
+    fn resolve(&self, id: u32, error: Option<SwitchError>) {
+        if let Some(tx) = self.waiting().remove(&id) {
+            let _ = tx.send(error);
+        }
+    }
+}
+
+/// Machine visée par une bascule demandée à cette principale, d'ici
+/// (`sender` : `None`) ou d'une pilotée.
+fn switch_event(
+    link: &LinkHandle,
+    primary: &str,
+    sender: Option<PeerId>,
+    to: SwitchTo,
+    landing: Landing,
+) -> Result<PeerEvent, SwitchError> {
+    let peers = link.peers();
+    let sender = sender.and_then(|id| peers.iter().find(|p| p.id == id)).map(|p| p.name.as_str());
+    let clients: Vec<String> = peers.iter().map(|p| p.name.clone()).collect();
+    switch::destination(to, sender, primary, &clients).map(|to| PeerEvent::Switch { to, landing })
 }
 
 static LINK: Mutex<Option<LinkHandle>> = Mutex::new(None);
@@ -170,13 +239,10 @@ pub fn start_primary(
 ) -> (Services, Receiver<PeerEvent>) {
     let (tx, rx) = unbounded::<PeerEvent>();
     let wake = Arc::new(wake);
-    // Commande `baskul switch`, traitée comme un événement des pilotées.
     let (switch_tx, switch_wake) = (tx.clone(), wake.clone());
-    set_switch_handler(Role::Primary, move |to| {
-        let _ = switch_tx.send(PeerEvent::Switch { from: None, to });
-        switch_wake();
-        Ok(())
-    });
+    let name = settings.name.clone();
+    let link_cell: Arc<OnceLock<LinkHandle>> = Arc::new(OnceLock::new());
+    let link_for_cb = link_cell.clone();
     let services = start_services(settings, hooks, move |ev| {
         let pe = match ev {
             LinkEvent::Connected { peer, name, .. } => PeerEvent::Connected { id: peer, name },
@@ -193,7 +259,15 @@ pub fn start_primary(
             LinkEvent::Message { peer, msg: Message::Leave { edge, ratio } } => {
                 PeerEvent::Leave { id: peer, edge, ratio }
             }
-            LinkEvent::Message { peer, msg: Message::Switch { to } } => PeerEvent::Switch { from: Some(peer), to },
+            LinkEvent::Message { peer, msg: Message::Switch { id, to, landing } } => {
+                let Some(link) = link_for_cb.get() else { return };
+                let event = switch_event(link, &name, Some(peer), to, landing);
+                link.send_input(peer, Message::SwitchReply { id, error: event.as_ref().err().cloned() });
+                match event {
+                    Ok(ev) => ev,
+                    Err(_) => return,
+                }
+            }
             LinkEvent::Message { peer, msg: Message::UserActive } => PeerEvent::UserActive { from: peer },
             LinkEvent::Message { msg, .. } => {
                 log::debug!("message ignoré par la machine principale : {msg:?}");
@@ -202,6 +276,14 @@ pub fn start_primary(
         };
         let _ = tx.send(pe);
         wake();
+    });
+    let _ = link_cell.set(services.link.clone());
+    let (link, name) = (services.link.clone(), settings.name.clone());
+    set_switcher(settings, move |to, landing| {
+        let event = switch_event(&link, &name, None, to, landing).map_err(|e| switch::describe(&e))?;
+        let _ = switch_tx.send(event);
+        switch_wake();
+        Ok(())
     });
     (services, rx)
 }
@@ -219,7 +301,12 @@ pub fn start_secondary<E: Emulator + Send + 'static>(
     let link_cell: Arc<OnceLock<LinkHandle>> = Arc::new(OnceLock::new());
     let link_for_cb = link_cell.clone();
     let mirror = settings.mirror_activity;
+    let pending = Arc::new(PendingSwitches::default());
+    let pending_for_cb = pending.clone();
     let services = start_services(settings, hooks, move |ev| {
+        if let LinkEvent::Message { msg: Message::SwitchReply { id, error }, .. } = ev {
+            return pending_for_cb.resolve(id, error);
+        }
         let mut guard = state.lock().unwrap_or_else(|e| e.into_inner());
         let (core, emu) = &mut *guard;
         match ev {
@@ -247,14 +334,10 @@ pub fn start_secondary<E: Emulator + Send + 'static>(
         }
     });
     let _ = link_cell.set(services.link.clone());
-    // Commande `baskul switch` : transmise à la machine principale.
     let link = services.link.clone();
-    set_switch_handler(Role::Secondary, move |to| {
-        let Some(primary) = link.primary() else {
-            return Err(i18n::t("status.noPrimary"));
-        };
-        link.send_input(primary, Message::Switch { to });
-        Ok(())
+    set_switcher(settings, move |to, landing| {
+        let primary = link.primary().ok_or_else(|| i18n::t("status.noPrimary"))?;
+        pending.request(|id| link.send_input(primary, Message::Switch { id, to, landing }))
     });
     watch_local_activity(services.link.clone(), idle);
     services
@@ -311,7 +394,8 @@ mod tests {
     use super::*;
     use crate::config::{Config, default_config_text};
     use crate::geometry::{Layout, Point, Rect};
-    use crate::protocol::{Edge, MouseButton, SwitchTo};
+    use crate::primary::Destination;
+    use crate::protocol::{Edge, MouseButton};
     use std::sync::{Arc, Mutex};
     use std::time::Duration;
 
@@ -443,11 +527,21 @@ mod tests {
         // Dans l'autre sens : commande `baskul switch` lancée sur Salon,
         // activité de son propre clavier.
         let to_primary = salon.link.primary().unwrap();
-        salon.link.send_input(to_primary, Message::Switch { to: SwitchTo::Sender });
-        assert_eq!(
-            peer_rx.recv_timeout(Duration::from_secs(5)).unwrap(),
-            PeerEvent::Switch { from: Some(id_s), to: SwitchTo::Sender }
-        );
+        let from_salon = switcher().unwrap();
+        assert_eq!(from_salon.name, "Salon");
+        for (to, expected) in [
+            (SwitchTo::Here, Destination::Client("Salon".into())),
+            (SwitchTo::Named("atelier".into()), Destination::Client("Atelier".into())),
+            (SwitchTo::Named("bureau".into()), Destination::Primary),
+        ] {
+            let landing = Landing { at: None, bubble: false };
+            assert_eq!(from_salon.switch(to, landing.clone()), Ok(()));
+            let event = peer_rx.recv_timeout(Duration::from_secs(5)).unwrap();
+            assert_eq!(event, PeerEvent::Switch { to: expected, landing });
+        }
+        let error = from_salon.switch(SwitchTo::Named("Grenier".into()), Landing::default()).unwrap_err();
+        assert!(error.contains("\"Bureau\", \"Atelier\", \"Salon\""), "{error}");
+        assert!(peer_rx.try_recv().is_err());
         salon.link.send_input(to_primary, Message::UserActive);
         assert_eq!(peer_rx.recv_timeout(Duration::from_secs(5)).unwrap(), PeerEvent::UserActive { from: id_s });
 

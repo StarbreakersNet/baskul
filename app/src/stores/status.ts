@@ -138,7 +138,7 @@ export const useStatusStore = defineStore("status", () => {
     }
   }
 
-  /** `to` : "primary", "here" ou le nom d'une pilotée. Renvoie `true` si Baskul a basculé */
+  /** `to` : "here" ou le nom d'une machine. Renvoie `true` si Baskul a basculé */
   async function switchTo(to: string) {
     let hasSwitched = false;
     try {

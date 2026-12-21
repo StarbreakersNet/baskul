@@ -39,6 +39,11 @@
       "nameTaken": "une autre machine pilotée porte déjà le nom \"{name}\" : changez son \"Nom affiché\"",
       "edgesPaused": "bascule par les bords suspendue ({program})"
     },
+    "switch": {
+      "unknownName": "aucune machine ne s'appelle \"{name}\" (machines connectées : {machines})",
+      "ambiguousName": "plusieurs machines s'appellent \"{name}\" ({machines}) : écrivez le nom exact ou changez un \"Nom affiché\"",
+      "noReply": "la machine principale n'a pas répondu"
+    },
     "notify": {
       "connected": "\"{peer}\" est connectée",
       "disconnected": "\"{peer}\" s'est déconnectée",
@@ -385,7 +390,7 @@
         },
         "configFile": "Fichier de configuration",
         "commands": "Commandes",
-        "commandsHelp": "Pour d'autres applications (Keyboard Maestro, Raccourcis, AutoHotkey…) : le clavier et la souris passent sur cette machine (here), sur la principale (primary), sur la machine suivante (next) ou sur une pilotée par son nom (switch Atelier) ; toggle fait l'aller-retour. \"status\" donne l'état de Baskul. \"Copier\" donne la commande complète, avec le chemin de Baskul :",
+        "commandsHelp": "Pour d'autres applications (Keyboard Maestro, Raccourcis, AutoHotkey…) : le clavier et la souris passent sur une machine par son nom, ou sur celle-ci (here). On peut ajouter --at 0.5,0.5 pour placer le curseur à un endroit de l'écran, et --no-bubble pour ne pas afficher la bulle d'arrivée. \"status\" donne l'état de Baskul. \"Copier\" donne la commande complète, avec le chemin de Baskul :",
         "updates": "Mises à jour automatiques",
         "updatesHelp": "Recherche les nouvelles versions et les télécharge ; un redémarrage les installe."
       },

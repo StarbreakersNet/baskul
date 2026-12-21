@@ -246,6 +246,7 @@ function status(state: MockState): DaemonStatus {
     warning: null,
     peers: connection.connected,
     active_peer: connection.connected.length ? state.activePeer : null,
+    name: state.config.name || HOSTNAME,
     role: state.config.role,
     version: VERSION,
     started: state.started,
@@ -308,13 +309,10 @@ function capture(state: MockState, action: unknown): CaptureState | null {
 }
 
 function switchTo(state: MockState, to: unknown) {
-  const names = peers(state).map(peer => peer.name);
-  if (to === "next") {
-    const index = state.activePeer ? names.indexOf(state.activePeer) + 1 : 0;
-    state.activePeer = names[index] ?? null;
-  } else {
-    state.activePeer = typeof to === "string" && names.includes(to) ? to : null;
-  }
+  const isPrimary = state.config.role === "primary";
+  const target = peers(state).find(peer => peer.name === to)?.name ?? null;
+  // Sur une pilotée, `activePeer` indique seulement que le clavier et la souris agissent ici
+  state.activePeer = isPrimary ? target : target ? null : HOSTNAME;
   return null;
 }
 
