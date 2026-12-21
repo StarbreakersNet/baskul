@@ -15,8 +15,14 @@ export const useUpdateStore = defineStore("update", () => {
 
   const lastCheck = ref<UpdateInfo | null>(null);
   const checking = useLoader();
+  const launching = useLoader();
 
   const info = computed<UpdateInfo | null>(() => statusStore.status?.update ?? lastCheck.value);
+
+  const all = computed(() => statusStore.status?.update_all ?? null);
+  const isUpdatingAll = computed(() =>
+    ["preparing", "installing"].includes(all.value?.phase ?? "")
+  );
 
   async function check() {
     await checking.run(async () => {
@@ -41,5 +47,16 @@ export const useUpdateStore = defineStore("update", () => {
     return started;
   }
 
-  return { info, checking, check, install };
+  async function installAll() {
+    await launching.run(async () => {
+      try {
+        await daemonClient.updateAll();
+        await statusStore.poll();
+      } catch (error) {
+        message.error(errorMessage(error));
+      }
+    });
+  }
+
+  return { info, all, isUpdatingAll, checking, launching, check, install, installAll };
 });

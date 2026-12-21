@@ -17,19 +17,29 @@ export function useUpdateInstall() {
     }
   }
 
-  function install() {
+  /** Baskul redémarre : les modifications non enregistrées seraient perdues */
+  function confirmRestart(action: () => Promise<void>) {
     if (settings.isDirty) {
       dialog.warning({
         title: t("update.unsavedTitle"),
         content: t("update.unsavedText"),
         positiveText: t("update.restart"),
         negativeText: t("common.cancel"),
-        onPositiveClick: () => void installAndClose(),
+        onPositiveClick: () => void action(),
       });
     } else {
-      void installAndClose();
+      void action();
     }
   }
 
-  return { install };
+  function install() {
+    confirmRestart(installAndClose);
+  }
+
+  /** La fenêtre reste ouverte pour montrer où en est chaque machine */
+  function installAll() {
+    confirmRestart(update.installAll);
+  }
+
+  return { install, installAll };
 }

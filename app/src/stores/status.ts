@@ -150,5 +150,5 @@ export const useStatusStore = defineStore("status", () => {
     return hasSwitched;
   }
 
-  return { phase, status, init, waitForRestart, restart, start, switchTo };
+  return { phase, status, init, poll, waitForRestart, restart, start, switchTo };
 });

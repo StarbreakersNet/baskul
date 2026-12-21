@@ -460,7 +460,26 @@
       "readyTitle": "Baskul {version} est prêt",
       "readyText": "Redémarrez pour installer la nouvelle version ; cette fenêtre se rouvre ensuite.",
       "unsavedTitle": "Modifications non enregistrées",
-      "unsavedText": "Elles seront perdues. Redémarrer quand même ?"
+      "unsavedText": "Elles seront perdues. Redémarrer quand même ?",
+      "all": {
+        "start": "Tout mettre à jour",
+        "onlyHere": "Cette machine seulement",
+        "readyText": "Les machines connectées peuvent être mises à jour en même temps que celle-ci, sans aller sur chacune.",
+        "outdatedTitle": "Des machines ne sont pas à jour",
+        "outdatedText": "Version plus ancienne que celle-ci : {names}.",
+        "runningTitle": "Mise à jour de toutes les machines",
+        "preparingText": "Chaque machine télécharge la nouvelle version. Rien n'est encore installé.",
+        "installingText": "Les machines installent la nouvelle version et redémarrent, celle-ci en dernier.",
+        "failedTitle": "Mise à jour impossible",
+        "waiting": "Préparation…",
+        "downloading": "Téléchargement : {percent} %",
+        "ready": "Prête",
+        "installing": "Installation…",
+        "updated": "À jour",
+        "manual": "À mettre à jour sur place",
+        "failed": "Échec",
+        "stopped": "Pas installée"
+      }
     },
     "splash": {
       "connecting": "Connexion à Baskul…"

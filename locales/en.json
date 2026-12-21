@@ -460,7 +460,26 @@
       "readyTitle": "Baskul {version} is ready",
       "readyText": "Restart to install the new version; this window reopens afterwards.",
       "unsavedTitle": "Unsaved changes",
-      "unsavedText": "They will be lost. Restart anyway?"
+      "unsavedText": "They will be lost. Restart anyway?",
+      "all": {
+        "start": "Update all",
+        "onlyHere": "This computer only",
+        "readyText": "The connected computers can be updated together with this one, without going to each of them.",
+        "outdatedTitle": "Some computers are out of date",
+        "outdatedText": "Older version than this one: {names}.",
+        "runningTitle": "Updating all computers",
+        "preparingText": "Each computer is downloading the new version. Nothing is installed yet.",
+        "installingText": "The computers install the new version and restart, this one last.",
+        "failedTitle": "Update failed",
+        "waiting": "Preparing…",
+        "downloading": "Downloading: {percent}%",
+        "ready": "Ready",
+        "installing": "Installing…",
+        "updated": "Up to date",
+        "manual": "Must be updated on site",
+        "failed": "Failed",
+        "stopped": "Not installed"
+      }
     },
     "splash": {
       "connecting": "Connecting to Baskul…"
