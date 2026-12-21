@@ -20,7 +20,7 @@ use crate::net::LinkHandle;
 use crate::net::PeerId;
 use crate::primary::{Decision, Destination, Host, PeerEvent, PrimaryCore, PrimaryOptions};
 use crate::protocol::{ClipHeader, ClipImage, ImageFormat, Landing, Message, MouseButton, Role};
-use crate::secondary::{Emulator, HiddenCursor, WAKE_NUDGE};
+use crate::secondary::{Emulator, HiddenCursor, note_injected, wake_path};
 use crate::services::{self, ClipboardHooks, Services};
 use crate::smooth;
 use crate::status;
@@ -1174,27 +1174,43 @@ fn keep_active() {
     }
 }
 
-/// Retour après une absence : l'économiseur d'écran ne se ferme que si le
-/// curseur bouge vraiment, et un aller-retour immédiat serait fusionné en
-/// un déplacement nul. Le curseur revient donc un peu plus tard.
+/// Un réveil déplace le curseur : ce n'est pas la souris de cette machine.
+static WAKING: AtomicBool = AtomicBool::new(false);
+
+/// Retour après une absence : ferme l'économiseur d'écran, comme si l'on
+/// bougeait la souris de cette machine.
 fn wake() {
-    const BACK_AFTER: Duration = Duration::from_millis(250);
     keep_active();
-    if mouse_button_down() {
+    let Some(from) = current_cursor() else { return };
+    if mouse_button_down() || WAKING.swap(true, Ordering::AcqRel) {
         return;
     }
-    let Some(from) = current_cursor() else { return };
-    let d = displays().nearest_display(from);
-    let dx = if from.x + WAKE_NUDGE < d.right { WAKE_NUDGE } else { -WAKE_NUDGE };
-    let to = Point::new(from.x + dx, from.y);
-    post_wake_move(to, dx);
-    let _ = std::thread::Builder::new().name("baskul-wake".into()).spawn(move || {
-        std::thread::sleep(BACK_AFTER);
-        // Déplacé entre-temps : l'utilisateur est revenu, on n'y touche plus.
-        if current_cursor() == Some(to) {
-            post_wake_move(from, -dx);
-        }
+    let path = wake_path(from, displays().nearest_display(from));
+    let spawned = std::thread::Builder::new().name("baskul-wake".into()).spawn(move || {
+        follow_wake_path(from, &path);
+        WAKING.store(false, Ordering::Release);
     });
+    if spawned.is_err() {
+        WAKING.store(false, Ordering::Release);
+    }
+}
+
+/// S'arrête dès que le curseur est ailleurs : l'utilisateur est revenu.
+fn follow_wake_path(from: Point, path: &[Point]) {
+    const PAUSE: Duration = Duration::from_millis(16);
+    let mut last = from;
+    for to in path {
+        let is_on_path = current_cursor().is_some_and(|p| p == from || path.contains(&p));
+        if !is_on_path || mouse_button_down() {
+            return;
+        }
+        post_wake_move(*to, to.x - last.x);
+        note_injected();
+        last = *to;
+        std::thread::sleep(PAUSE);
+    }
+    // Le dernier déplacement n'est pas toujours appliqué aussitôt.
+    std::thread::sleep(PAUSE * 3);
 }
 
 /// Déplacement du curseur marqué : la capture de la machine principale le
@@ -2157,6 +2173,9 @@ fn show_left_cursor(_mtm: MainThreadMarker) {
 }
 
 fn left_cursor_tick(mtm: MainThreadMarker) {
+    if WAKING.load(Ordering::Acquire) {
+        return;
+    }
     let has_moved = current_cursor().is_some_and(|p| LEFT_CURSOR.with(|c| c.borrow_mut().has_moved(p)));
     if has_moved || mouse_button_down() {
         show_left_cursor(mtm);
