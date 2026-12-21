@@ -6,10 +6,10 @@ use crate::crypto;
 use crate::discovery;
 use crate::i18n;
 use crate::iface;
-use crate::net::{self, LinkEvent, LinkHandle, NetSettings};
+use crate::net::{self, LinkEvent, LinkHandle, NetSettings, PeerId};
 use crate::primary::{ACTIVITY_INTERVAL, PeerEvent, RECONNECT_GRACE, WAKE_AFTER};
 use crate::protocol::{ClipHeader, ClipImage};
-use crate::protocol::{DEFAULT_PORT, Message, Role, SwitchTo};
+use crate::protocol::{DEFAULT_PORT, Message, Role, SwitchTo, UpdateMessage};
 use crate::secondary::{self, Emulator, SecondaryCore};
 use crossbeam_channel::{Receiver, unbounded};
 use std::path::{Path, PathBuf};
@@ -32,6 +32,23 @@ pub fn set_switch_handler(role: Role, f: impl Fn(SwitchTo) -> Result<(), String>
 /// fois les services démarrés.
 pub fn switch_handler() -> MutexGuard<'static, Option<(Role, SwitchFn)>> {
     SWITCH.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+static LINK: Mutex<Option<LinkHandle>> = Mutex::new(None);
+
+/// Connexions aux autres machines, une fois les services démarrés.
+pub fn link() -> Option<LinkHandle> {
+    LINK.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+type UpdateFn = Box<dyn Fn(PeerId, UpdateMessage) + Send + Sync>;
+
+static UPDATE: OnceLock<UpdateFn> = OnceLock::new();
+
+/// Enregistre la fonction qui reçoit les messages de mise à jour des autres
+/// machines. Appelée depuis le thread réseau : elle ne doit pas attendre.
+pub fn set_update_handler(f: impl Fn(PeerId, UpdateMessage) + Send + Sync + 'static) {
+    let _ = UPDATE.set(Box::new(f));
 }
 
 /// Fonctions du presse-papiers propres à la plateforme.
@@ -117,6 +134,11 @@ pub fn start_services(
                     clip(ClipEvent::Chunk { peer, id, data })
                 }
                 LinkEvent::Message { peer, msg: Message::ClipCancel { id } } => clip(ClipEvent::Cancel { peer, id }),
+                LinkEvent::Message { peer, msg: Message::Update(msg) } => {
+                    if let Some(f) = UPDATE.get() {
+                        f(peer, msg);
+                    }
+                }
                 LinkEvent::Connected { peer, name, os } => {
                     clip(ClipEvent::Connected { peer });
                     input(LinkEvent::Connected { peer, name, os });
@@ -129,6 +151,7 @@ pub fn start_services(
             }
         },
     );
+    *LINK.lock().unwrap_or_else(|e| e.into_inner()) = Some(link.clone());
     let clipboard = clipboard::start(move || SystemBackend::new(hooks), settings.clipboard.clone(), link.clone());
     let _ = clip_cell.set(clipboard.clone());
     // Connexions établies avant que le presse-papiers soit prêt.
@@ -288,7 +311,6 @@ mod tests {
     use super::*;
     use crate::config::{Config, default_config_text};
     use crate::geometry::{Layout, Point, Rect};
-    use crate::net::PeerId;
     use crate::protocol::{Edge, MouseButton, SwitchTo};
     use std::sync::{Arc, Mutex};
     use std::time::Duration;
@@ -428,6 +450,18 @@ mod tests {
         );
         salon.link.send_input(to_primary, Message::UserActive);
         assert_eq!(peer_rx.recv_timeout(Duration::from_secs(5)).unwrap(), PeerEvent::UserActive { from: id_s });
+
+        // Mise à jour : l'ordre et la réponse passent par la même fonction, ici
+        // commune aux trois machines.
+        let (update_tx, update_rx) = unbounded();
+        set_update_handler(move |peer, msg| {
+            let _ = update_tx.send((peer, msg));
+        });
+        let order = UpdateMessage::Prepare { order: 1, version: "0.10.0".into() };
+        link.send_input(id_s, Message::Update(order.clone()));
+        assert_eq!(update_rx.recv_timeout(Duration::from_secs(5)).unwrap(), (to_primary, order));
+        salon.link.send_input(to_primary, Message::Update(UpdateMessage::Install));
+        assert_eq!(update_rx.recv_timeout(Duration::from_secs(5)).unwrap(), (id_s, UpdateMessage::Install));
 
         // Coupure d'Atelier : la principale le voit, Salon reste connectée.
         drop(atelier);
