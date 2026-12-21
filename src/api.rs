@@ -10,7 +10,7 @@
 //! rebinding ») : une page web ne peut ni lire ni modifier la configuration.
 
 use crate::config::{self, Config};
-use crate::protocol::{Role, SwitchTo};
+use crate::protocol::{Landing, Role, Spot, SwitchTo};
 use crate::services;
 use crate::status::{self, Conn};
 use serde_json::{Value, json};
@@ -432,47 +432,41 @@ fn profile_name(body: &[u8]) -> Result<String, String> {
     v["name"].as_str().map(str::to_string).ok_or_else(|| "nom de profil manquant".into())
 }
 
-/// Commande `baskul switch` : `{"to": "primary" | "secondary" | "toggle" |
-/// "here" | "other" | "next" | nom d'une pilotée}`.
+/// Commande `baskul switch` : `{"to": "here" | nom d'une machine, "at": [x, y],
+/// "display": "…", "bubble": true}`, seul `to` étant obligatoire.
 fn switch(body: &[u8]) -> Response {
-    let guard = services::switch_handler();
-    let Some((role, handler)) = guard.as_ref() else {
+    let Some(switcher) = services::switcher() else {
         return Response::error(503, "Baskul n'est pas encore prêt");
     };
-    let to = serde_json::from_slice::<Value>(body).ok().and_then(|v| v["to"].as_str().map(str::to_owned));
-    let s = status::snapshot();
-    let Some(target) = switch_target(to.as_deref().unwrap_or_default().trim(), *role, s.remote_active) else {
-        return Response::error(400, "cible manquante (primary, secondary, toggle, here, other, next ou un nom)");
+    let (to, landing) = match switch_request(body) {
+        Ok(request) => request,
+        Err(e) => return Response::error(400, &e),
     };
-    if !s.is_connected() {
+    if !status::snapshot().is_connected() {
         return Response::error(409, "pas de connexion avec une autre machine");
     }
-    if let (SwitchTo::Client(name), Role::Primary) = (&target, role) {
-        if !s.peers.iter().any(|p| &p.name == name) {
-            return Response::error(409, &format!("{name:?} n'est pas connectée"));
-        }
-    }
-    match handler(target) {
+    match switcher.switch(to, landing) {
         Ok(()) => Response::json(200, json!({})),
         Err(e) => Response::error(409, &e),
     }
 }
 
-/// Machine visée par `baskul switch`, lancée sur une machine de rôle `role`.
-/// `remote_active` : le clavier et la souris agissent en ce moment sur une
-/// pilotée (machine principale) ou sur cette machine (machine pilotée).
-fn switch_target(to: &str, role: Role, remote_active: bool) -> Option<SwitchTo> {
-    Some(match (to, role) {
-        ("", _) => return None,
-        ("primary", _) | ("here", Role::Primary) | ("other", Role::Secondary) => SwitchTo::Primary,
-        ("secondary", _) | ("other", Role::Primary) => SwitchTo::LastClient,
-        ("here", Role::Secondary) => SwitchTo::Sender,
-        ("next", _) => SwitchTo::Next,
-        ("toggle", _) if remote_active => SwitchTo::Primary,
-        ("toggle", Role::Primary) => SwitchTo::LastClient,
-        ("toggle", Role::Secondary) => SwitchTo::Sender,
-        (name, _) => SwitchTo::Client(name.to_string()),
-    })
+fn switch_request(body: &[u8]) -> Result<(SwitchTo, Landing), String> {
+    let v: Value = serde_json::from_slice(body).map_err(|e| format!("données reçues invalides : {e}"))?;
+    let to = match v["to"].as_str().unwrap_or_default().trim() {
+        "" => return Err("machine manquante (son nom, ou here)".into()),
+        "here" => SwitchTo::Here,
+        name => SwitchTo::Named(name.to_string()),
+    };
+    let display = v["display"].as_str().map(str::trim).filter(|d| !d.is_empty()).map(str::to_string);
+    let at = match &v["at"] {
+        Value::Null => None,
+        at => {
+            let (x, y) = serde_json::from_value(at.clone()).map_err(|e| format!("position invalide : {e}"))?;
+            Some(Spot { x, y, display })
+        }
+    };
+    Ok((to, Landing { at, bubble: v["bubble"].as_bool().unwrap_or(true) }))
 }
 
 /// Cartes réseau de la machine et machines principales trouvées sur le
@@ -522,6 +516,7 @@ pub fn call(config_path: &Path, method: &str, path: &str, body: Option<&Value>) 
 /// État de la connexion, pour l'affichage en direct.
 fn status_info(server: &Server) -> Value {
     let s = status::snapshot();
+    let machine = services::switcher();
     let (state, detail) = match &s.conn {
         Conn::Waiting(d) => ("waiting", d),
         Conn::Connected(d) => ("connected", d),
@@ -536,7 +531,8 @@ fn status_info(server: &Server) -> Value {
         "warning": s.warning,
         "peers": s.peers.iter().map(|p| json!({ "name": p.name, "os": p.os, "since": p.since })).collect::<Vec<_>>(),
         "active_peer": s.active_peer,
-        "role": services::switch_handler().as_ref().map(|(r, _)| match r {
+        "name": machine.as_ref().map(|m| &m.name),
+        "role": machine.as_ref().map(|m| match m.role {
             Role::Primary => "primary",
             Role::Secondary => "secondary",
         }),
@@ -759,20 +755,24 @@ mod tests {
     }
 
     #[test]
-    fn switch_targets() {
-        use Role::{Primary as P, Secondary as S};
-        use SwitchTo::*;
-        assert_eq!(switch_target("secondary", P, false), Some(LastClient));
-        assert_eq!(switch_target("primary", S, true), Some(Primary));
-        assert_eq!(switch_target("here", S, false), Some(Sender));
-        assert_eq!(switch_target("here", P, true), Some(Primary));
-        assert_eq!(switch_target("other", P, false), Some(LastClient));
-        assert_eq!(switch_target("other", S, true), Some(Primary));
-        assert_eq!(switch_target("toggle", P, false), Some(LastClient));
-        assert_eq!(switch_target("toggle", S, false), Some(Sender));
-        assert_eq!(switch_target("toggle", S, true), Some(Primary));
-        assert_eq!(switch_target("next", S, true), Some(Next));
-        assert_eq!(switch_target("Atelier", P, false), Some(Client("Atelier".into())));
-        assert_eq!(switch_target("", P, false), None);
+    fn switch_requests() {
+        let parse = |v: Value| switch_request(v.to_string().as_bytes());
+        assert_eq!(parse(json!({ "to": "here" })), Ok((SwitchTo::Here, Landing::default())));
+        // Les anciens mots-clés sont des noms comme les autres.
+        assert_eq!(parse(json!({ "to": " primary " })), Ok((SwitchTo::Named("primary".into()), Landing::default())));
+        assert_eq!(
+            parse(json!({ "to": "Atelier", "at": [0.25, 0.5], "display": "1A2B", "bubble": false })),
+            Ok((
+                SwitchTo::Named("Atelier".into()),
+                Landing { at: Some(Spot { x: 0.25, y: 0.5, display: Some("1A2B".into()) }), bubble: false }
+            ))
+        );
+        // Un écran sans position ne change rien.
+        let unset = json!({ "to": "Atelier", "at": null, "display": "1A2B" });
+        assert_eq!(parse(unset), Ok((SwitchTo::Named("Atelier".into()), Landing::default())));
+        let empty = parse(json!({ "to": "Atelier", "at": [0, 1], "display": "" })).unwrap().1;
+        assert_eq!(empty.at, Some(Spot { x: 0.0, y: 1.0, display: None }));
+        assert!(parse(json!({ "to": "" })).is_err());
+        assert!(parse(json!({ "to": "Atelier", "at": [0.5] })).is_err());
     }
 }

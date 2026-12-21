@@ -37,6 +37,8 @@ export interface DaemonStatus {
   peers: Peer[];
   /** Machine principale : pilotée où agissent le clavier et la souris */
   active_peer: string | null;
+  /** Nom de cette machine ; `null` tant que Baskul n'est pas prêt */
+  name: string | null;
   role: Role | null;
   version: string;
   /** Démarrage de Baskul (ms) : change à chaque redémarrage */

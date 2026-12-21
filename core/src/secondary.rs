@@ -3,7 +3,7 @@
 //! L'injection réelle des événements est faite par l'`Emulator` de la
 //! plateforme.
 
-use crate::geometry::{Layout, Point, Step};
+use crate::geometry::{Layout, Point, Rect, Step};
 use crate::protocol::{Edge, Message, MouseButton};
 use crate::status;
 use std::collections::BTreeMap;
@@ -13,6 +13,10 @@ use std::time::{Duration, Instant};
 /// Injection des événements dans le système local.
 pub trait Emulator {
     fn layout(&mut self) -> Layout;
+    /// Écran désigné par un identifiant propre au système (voir `Spot`).
+    fn find_display(&mut self, _id: &str) -> Option<Rect> {
+        None
+    }
     /// Déplace le curseur en `p` (`dx`, `dy` : déplacement correspondant).
     fn move_to(&mut self, p: Point, dx: i32, dy: i32);
     fn button(&mut self, button: MouseButton, down: bool);
@@ -129,20 +133,21 @@ impl SecondaryCore {
                 self.refresh_layout(emu, true);
                 let p = self.layout.point_on_edge(edge, ratio, 0);
                 log::debug!("le curseur arrive par {edge:?} en {p:?}");
-                self.activate(emu, p, exits);
+                self.activate(emu, p, exits, true);
                 None
             }
             Message::Exits { exits } => {
                 self.exits = exits;
                 None
             }
-            Message::Jump { exits } => {
+            Message::Jump { exits, landing } => {
                 self.refresh_layout(emu, true);
-                // Le curseur reprend sa position réelle (ou la dernière connue).
-                let p = emu.cursor().unwrap_or(self.pos);
-                let p = if self.layout.display_at(p).is_some() { p } else { self.layout.nearest_display(p).center() };
-                log::debug!("le curseur arrive par raccourci en {p:?}");
-                self.activate(emu, p, exits);
+                let p = match &landing.at {
+                    Some(spot) => self.layout.locate(spot, |id| emu.find_display(id)),
+                    None => self.resume_point(emu),
+                };
+                log::debug!("le curseur arrive par raccourci ou commande en {p:?}");
+                self.activate(emu, p, exits, landing.bubble);
                 None
             }
             Message::Motion { dx, dy } => {
@@ -212,7 +217,13 @@ impl SecondaryCore {
         }
     }
 
-    fn activate<E: Emulator>(&mut self, emu: &mut E, p: Point, exits: Vec<Edge>) {
+    /// Position réelle du curseur, ou la dernière connue.
+    fn resume_point<E: Emulator>(&self, emu: &mut E) -> Point {
+        let p = emu.cursor().unwrap_or(self.pos);
+        if self.layout.display_at(p).is_some() { p } else { self.layout.nearest_display(p).center() }
+    }
+
+    fn activate<E: Emulator>(&mut self, emu: &mut E, p: Point, exits: Vec<Edge>, bubble: bool) {
         self.exits = exits;
         self.pos = p;
         self.acc_x = 0.0;
@@ -221,7 +232,9 @@ impl SecondaryCore {
         self.last_move = Some(Instant::now());
         emu.entered();
         emu.move_to(p, 0, 0);
-        emu.arrived();
+        if bubble {
+            emu.arrived();
+        }
         status::set_remote_active(true);
     }
 
@@ -236,7 +249,7 @@ impl SecondaryCore {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::geometry::Rect;
+    use crate::protocol::{Landing, Spot};
 
     #[derive(Default)]
     struct FakeEmu {
@@ -245,6 +258,11 @@ mod tests {
         keys: Vec<(u32, bool, bool)>,
         buttons: Vec<(MouseButton, bool)>,
         released: usize,
+        arrivals: usize,
+    }
+
+    fn jump(exits: Vec<Edge>) -> Message {
+        Message::Jump { exits, landing: Landing::default() }
     }
 
     impl Emulator for FakeEmu {
@@ -263,6 +281,9 @@ mod tests {
         }
         fn release_all(&mut self) {
             self.released += 1;
+        }
+        fn arrived(&mut self) {
+            self.arrivals += 1;
         }
         fn cursor(&mut self) -> Option<Point> {
             self.cursor
@@ -294,7 +315,7 @@ mod tests {
     fn jump_resumes_at_cursor_position() {
         let mut emu = FakeEmu { cursor: Some(Point::new(800, 200)), ..Default::default() };
         let mut core = SecondaryCore::new(1.0, BTreeMap::new());
-        core.handle(&mut emu, Message::Jump { exits: vec![Edge::Left] });
+        core.handle(&mut emu, jump(vec![Edge::Left]));
         assert!(core.is_active());
         assert_eq!(emu.moves.last().unwrap().0, Point::new(800, 200));
         core.handle(&mut emu, Message::Motion { dx: -10, dy: 5 });
@@ -310,13 +331,26 @@ mod tests {
         core.handle(&mut emu, Message::Enter { edge: Edge::Left, ratio: 0.5, exits: vec![Edge::Left] });
         core.handle(&mut emu, Message::Motion { dx: 100, dy: 0 });
         // Position réelle inconnue : dernière position connue.
-        core.handle(&mut emu, Message::Jump { exits: vec![] });
+        core.handle(&mut emu, jump(vec![]));
         assert_eq!(emu.moves.last().unwrap().0, Point::new(100, 450));
         for _ in 0..3 {
             assert_eq!(core.handle(&mut emu, Message::Motion { dx: -1000, dy: 0 }), None);
         }
         assert!(core.is_active());
         assert_eq!(emu.moves.last().unwrap().0, Point::new(0, 450));
+    }
+
+    #[test]
+    fn jump_lands_on_the_requested_spot() {
+        let mut emu = FakeEmu { cursor: Some(Point::new(800, 200)), ..Default::default() };
+        let mut core = SecondaryCore::new(1.0, BTreeMap::new());
+        let spot = Spot { x: 0.25, y: 0.5, display: None };
+        core.handle(&mut emu, Message::Jump { exits: vec![], landing: Landing { at: Some(spot), bubble: false } });
+        assert!(core.is_active());
+        assert_eq!(emu.moves.last().unwrap().0, Point::new(360, 450));
+        assert_eq!(emu.arrivals, 0);
+        core.handle(&mut emu, jump(vec![]));
+        assert_eq!(emu.arrivals, 1);
     }
 
     #[test]
@@ -357,7 +391,7 @@ mod tests {
     fn release_all_ends_remote_control() {
         let mut emu = FakeEmu::default();
         let mut core = SecondaryCore::new(1.0, BTreeMap::new());
-        core.handle(&mut emu, Message::Jump { exits: vec![] });
+        core.handle(&mut emu, jump(vec![]));
         assert!(core.is_active());
         core.handle(&mut emu, Message::ReleaseAll);
         assert!(!core.is_active());

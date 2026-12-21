@@ -8,9 +8,14 @@ export function hostWithoutDefaultPort(address: string, defaultPort?: number) {
 
 /** Commande prête à coller dans un terminal, avec le chemin de l'exécutable entre guillemets si besoin */
 export function shellCommand(exe: string, args: string, os: string) {
-  let quoted = exe;
-  if (/[\s'"()&;]/.test(exe)) {
-    quoted = os === "windows" ? `"${exe}"` : `'${exe.replace(/'/g, "'\\''")}'`;
+  return `${shellArgument(exe, os)} ${args}`;
+}
+
+/** Texte entre guillemets s'il contient des caractères spéciaux pour un terminal */
+export function shellArgument(text: string, os: string) {
+  let quoted = text;
+  if (/[\s'"()&;<>|$`*?!#~]/.test(text)) {
+    quoted = os === "windows" ? `"${text}"` : `'${text.replace(/'/g, "'\\''")}'`;
   }
-  return `${quoted} ${args}`;
+  return quoted;
 }

@@ -171,10 +171,6 @@ function selfEntry(): MachineEntry {
   const isRemote = !!status.value?.remote_active;
   const isHere = isPrimary.value ? !isRemote : isConnected.value && isRemote;
   const os = settings.info?.os;
-  let target: string | null = null;
-  if (isConnected.value && !isHere) {
-    target = isPrimary.value ? "primary" : "here";
-  }
   return {
     key: "self",
     name: config.value?.name || settings.info?.hostname || t("home.thisMachine"),
@@ -182,7 +178,7 @@ function selfEntry(): MachineEntry {
     os,
     isSelf: true,
     isActive: isHere,
-    target,
+    target: isConnected.value && !isHere ? "here" : null,
     targetLabel: isPrimary.value ? t("home.returnHere") : t("home.comeHere"),
   };
 }
@@ -193,10 +189,6 @@ function peerEntry(peer: { name: string; os: string; since: number }): MachineEn
     ? status.value?.active_peer === peer.name
     : isConnected.value && !isRemote;
   const label = isPrimary.value ? t("home.client") : t("home.primaryMachine");
-  let target: string | null = null;
-  if (!isActive) {
-    target = isPrimary.value ? peer.name : "primary";
-  }
   return {
     key: `peer:${peer.name}`,
     name: peer.name,
@@ -205,7 +197,7 @@ function peerEntry(peer: { name: string; os: string; since: number }): MachineEn
     since: peer.since,
     isSelf: false,
     isActive,
-    target,
+    target: isActive ? null : peer.name,
     targetLabel: t("home.goTo"),
   };
 }

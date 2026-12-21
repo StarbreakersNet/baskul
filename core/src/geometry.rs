@@ -5,7 +5,7 @@
 //! gauche de l'écran principal, y vers le bas. Windows travaille en pixels
 //! physiques (processus "per-monitor DPI aware"), macOS en points.
 
-use crate::protocol::Edge;
+use crate::protocol::{Edge, Spot};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Point {
@@ -55,6 +55,13 @@ impl Rect {
 
     pub fn center(&self) -> Point {
         Point { x: self.left + self.width() / 2, y: self.top + self.height() / 2 }
+    }
+
+    /// Point à la fraction (`x`, `y`) du rectangle, ramené dedans.
+    fn at_fraction(&self, x: f32, y: f32) -> Point {
+        let along =
+            |start: i32, size: i32, ratio: f32| start + (f64::from(size) * f64::from(ratio.clamp(0.0, 1.0))) as i32;
+        self.clamp(Point::new(along(self.left, self.width(), x), along(self.top, self.height(), y)))
     }
 
     /// Distance (carrée) entre un point et le rectangle.
@@ -114,6 +121,24 @@ impl Layout {
 
     pub fn nearest_display(&self, p: Point) -> Rect {
         self.displays.iter().min_by_key(|r| r.distance2(p)).copied().unwrap_or_else(|| self.bounds())
+    }
+
+    /// Écran principal : celui de l'origine, sous Windows comme sur macOS.
+    fn main_display(&self) -> Rect {
+        self.nearest_display(Point::default())
+    }
+
+    /// Point visé par `spot`. `find_display` cherche un écran par son
+    /// identifiant ; s'il est inconnu, l'écran principal le remplace.
+    pub fn locate(&self, spot: &Spot, find_display: impl FnOnce(&str) -> Option<Rect>) -> Point {
+        let named = spot.display.as_deref().and_then(|id| {
+            let found = find_display(id).filter(|r| !r.is_empty());
+            if found.is_none() {
+                log::warn!("écran {id:?} introuvable : écran principal à la place");
+            }
+            found
+        });
+        named.unwrap_or_else(|| self.main_display()).at_fraction(spot.x, spot.y)
     }
 
     /// Ramène un point sur l'écran le plus proche.
@@ -357,5 +382,21 @@ mod tests {
         let l = Layout::new(vec![Rect::new(0, 0, 1512, 982), Rect::new(-2560, -200, 0, 1240)]);
         let p = l.point_on_edge(Edge::Left, 0.5, 0);
         assert_eq!(p.x, -2560);
+    }
+
+    #[test]
+    fn locate_converts_fractions() {
+        let main = Rect::new(0, 0, 1512, 982);
+        let left = Rect::new(-2560, -200, 0, 1240);
+        let l = Layout::new(vec![left, main]);
+        let spot = |x, y, display: Option<&str>| Spot { x, y, display: display.map(str::to_string) };
+        let find = |id: &str| (id == "gauche").then_some(left);
+        assert_eq!(l.locate(&spot(0.5, 0.5, None), find), Point::new(756, 491));
+        assert_eq!(l.locate(&spot(0.25, 0.5, Some("gauche")), find), Point::new(-1920, 520));
+        assert_eq!(l.locate(&spot(0.5, 0.5, Some("inconnu")), find), Point::new(756, 491));
+        // Bords et valeurs hors de l'écran : le point le plus proche.
+        assert_eq!(l.locate(&spot(1.0, 1.0, None), find), Point::new(1511, 981));
+        assert_eq!(l.locate(&spot(-3.0, 7.0, None), find), Point::new(0, 981));
+        assert_eq!(l.locate(&spot(f32::NAN, 0.0, None), find), Point::new(0, 0));
     }
 }
