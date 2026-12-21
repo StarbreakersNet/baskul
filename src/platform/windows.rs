@@ -1700,6 +1700,7 @@ fn handle_action(action: Action) {
             tray::changed();
         }
         Action::AllowAccessibility => {}
+        Action::UpdateAll => super::update_all(&path),
         Action::InstallUpdate => {
             if let Err(e) = crate::update::install(None) {
                 log::warn!("{e}");

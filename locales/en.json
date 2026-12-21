@@ -12,6 +12,7 @@
       "returnHere": "Bring the Cursor Back to This Computer",
       "lock": "Lock the Cursor to This Computer",
       "updateReady": "Restart to update ({version})",
+      "updateAll": "Update All Computers",
       "goTo": "Go to “{name}”",
       "returnTo": "Go Back to \"{name}\"",
       "profile": "Profile \"{name}\""
@@ -43,6 +44,16 @@
       "disconnected": "\"{peer}\" disconnected",
       "edgesPaused": "Edge switching paused: \"{program}\" is in the foreground",
       "edgesResumed": "Edge switching resumed"
+    },
+    "update": {
+      "downloadFailed": "download failed",
+      "versionNotFound": "new version not found",
+      "disconnected": "connection lost",
+      "timeout": "no answer in time",
+      "manualHere": "this computer must be updated by hand",
+      "primaryOnly": "start it from the main computer",
+      "alreadyRunning": "an update is already in progress",
+      "stopped": "failed on {names}: the update was stopped"
     }
   },
   "app": {

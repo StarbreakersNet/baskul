@@ -29,6 +29,7 @@ mod programs;
 mod transfer;
 pub mod tray;
 mod update;
+mod update_all;
 
 // Le cœur (crate `baskul-core`) : ses modules sont accessibles ici sous les
 // mêmes chemins qu'avant (`crate::config`…). Selon le système, la couche
@@ -296,6 +297,7 @@ pub fn start(prepared: Prepared) {
     }
     programs::start(settings.pause_edges_for.clone());
     profiles::refresh_menu(&path);
+    update_all::start(settings.role);
     platform::start(*settings, path, args);
 }
 

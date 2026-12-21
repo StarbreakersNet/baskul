@@ -33,6 +33,8 @@ pub enum Action {
     /// macOS : autorisation "Accessibilité".
     AllowAccessibility,
     InstallUpdate,
+    /// Machine principale : met aussi à jour les pilotées connectées.
+    UpdateAll,
     Restart,
     Quit,
 }
@@ -52,6 +54,7 @@ impl Action {
             Action::ToggleLogin => "login".into(),
             Action::AllowAccessibility => "accessibility".into(),
             Action::InstallUpdate => "update".into(),
+            Action::UpdateAll => "update-all".into(),
             Action::Restart => "restart".into(),
             Action::Quit => "quit".into(),
         }
@@ -74,6 +77,7 @@ impl Action {
             "login" => Action::ToggleLogin,
             "accessibility" => Action::AllowAccessibility,
             "update" => Action::InstallUpdate,
+            "update-all" => Action::UpdateAll,
             "restart" => Action::Restart,
             "quit" => Action::Quit,
             _ => return None,
@@ -165,11 +169,22 @@ pub fn changed() {
     }
 }
 
+/// Mises à jour proposées par le menu.
+struct Updates {
+    /// Version prête à installer sur cette machine.
+    ready: Option<String>,
+    all: bool,
+}
+
 /// Ce que doit afficher l'icône ; `None` tant que Baskul ne tourne pas
 /// (configuration invalide).
 pub fn model() -> Option<Model> {
     let backend = BACKEND.get()?;
-    Some(build(backend.as_ref(), &status::snapshot(), crate::update::ready_version(), &crate::profiles::menu()))
+    let updates = Updates {
+        ready: crate::update::ready_version().filter(|_| !crate::update_all::is_running()),
+        all: crate::update_all::is_available(),
+    };
+    Some(build(backend.as_ref(), &status::snapshot(), updates, &crate::profiles::menu()))
 }
 
 /// Machine pilotée : demande à la machine principale de reprendre le clavier
@@ -194,7 +209,7 @@ pub fn act(id: &str) {
 fn build(
     backend: &dyn Backend,
     snap: &status::Snapshot,
-    update: Option<String>,
+    updates: Updates,
     (profiles, active): &(Vec<String>, Option<String>),
 ) -> Model {
     let style = backend.icon_style();
@@ -208,7 +223,10 @@ fn build(
     if backend.needs_accessibility() {
         menu.push(item(Action::AllowAccessibility, i18n::t("menu.allowAccessibility"), None));
     }
-    if let Some(v) = update {
+    if updates.all {
+        menu.push(item(Action::UpdateAll, i18n::t("menu.updateAll"), None));
+    }
+    if let Some(v) = updates.ready {
         menu.push(item(Action::InstallUpdate, i18n::tf("menu.updateReady", &[("version", &v)]), None));
     }
     menu.push(Entry::Separator);
@@ -299,6 +317,7 @@ mod tests {
             Action::ToggleLogin,
             Action::AllowAccessibility,
             Action::InstallUpdate,
+            Action::UpdateAll,
             Action::Restart,
             Action::Quit,
         ] {
@@ -312,7 +331,7 @@ mod tests {
         let m = build(
             &Fake(Role::Primary),
             &snap(&["Atelier", "Salon"], Some("Salon")),
-            Some("0.9.0".into()),
+            Updates { ready: Some("0.9.0".into()), all: true },
             &(vec!["Jeu".into()], Some("Jeu".into())),
         );
         assert_eq!(m.image.rgba.len(), 16 * 16 * 4);
@@ -320,6 +339,7 @@ mod tests {
         assert_eq!(
             actions(&m),
             [
+                (Action::UpdateAll, None),
                 (Action::InstallUpdate, None),
                 (Action::ReturnHere, None),
                 (Action::GoTo("Atelier".into()), Some(false)),
@@ -338,7 +358,12 @@ mod tests {
 
     #[test]
     fn secondary_menu_has_no_switching() {
-        let m = build(&Fake(Role::Secondary), &snap(&["Principale"], None), None, &(Vec::new(), None));
+        let m = build(
+            &Fake(Role::Secondary),
+            &snap(&["Principale"], None),
+            Updates { ready: None, all: false },
+            &(Vec::new(), None),
+        );
         let a = actions(&m);
         assert!(!a.iter().any(|(a, _)| matches!(
             a,
@@ -351,7 +376,7 @@ mod tests {
     fn piloted_secondary_menu_offers_the_return() {
         let mut s = snap(&["Principale"], None);
         s.remote_active = true;
-        let m = build(&Fake(Role::Secondary), &s, None, &(Vec::new(), None));
+        let m = build(&Fake(Role::Secondary), &s, Updates { ready: None, all: false }, &(Vec::new(), None));
         let a = actions(&m);
         assert_eq!(a.first(), Some(&(Action::ReturnToPrimary, None)));
         assert!(!a.iter().any(|(a, _)| matches!(a, Action::ReturnHere | Action::GoTo(_) | Action::ToggleLock)));

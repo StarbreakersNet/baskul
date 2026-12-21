@@ -193,6 +193,7 @@ async fn update_action(action: String) -> Result<Value, Error> {
     let path = match action.as_str() {
         "check" => "/api/update/check",
         "install" => "/api/update/install",
+        "installAll" => "/api/update/install-all",
         _ => return Err(Error::Refused(format!("action inconnue : {action}"))),
     };
     call("POST", path, None).await

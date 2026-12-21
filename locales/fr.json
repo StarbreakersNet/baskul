@@ -14,6 +14,7 @@
       "goTo": "Aller sur \"{name}\"",
       "returnTo": "Revenir sur \"{name}\"",
       "updateReady": "Redémarrer pour mettre à jour ({version})",
+      "updateAll": "Mettre à jour toutes les machines",
       "profile": "Profil \"{name}\""
     },
     "status": {
@@ -43,6 +44,16 @@
       "disconnected": "\"{peer}\" s'est déconnectée",
       "edgesPaused": "Bascule par les bords suspendue : \"{program}\" est au premier plan",
       "edgesResumed": "Bascule par les bords rétablie"
+    },
+    "update": {
+      "downloadFailed": "téléchargement impossible",
+      "versionNotFound": "nouvelle version introuvable",
+      "disconnected": "connexion perdue",
+      "timeout": "pas de réponse à temps",
+      "manualHere": "cette machine doit être mise à jour à la main",
+      "primaryOnly": "à lancer depuis la machine principale",
+      "alreadyRunning": "une mise à jour est déjà en cours",
+      "stopped": "échec sur {names} : la mise à jour a été arrêtée"
     }
   },
   "app": {

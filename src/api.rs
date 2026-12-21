@@ -300,6 +300,10 @@ fn dispatch(method: &str, path: &str, body: &[u8], server: &Server) -> Response 
             Ok(()) => Response::json(200, crate::update::info()),
             Err(e) => Response::error(409, &e),
         },
+        ("POST", "/api/update/install-all") => match crate::update_all::launch() {
+            Ok(()) => Response::json(200, crate::update_all::info()),
+            Err(e) => Response::error(409, &e),
+        },
         ("POST", "/api/open-file") => {
             crate::platform::open_in_editor(&server.path);
             Response::json(200, json!({}))
@@ -405,6 +409,7 @@ fn dispatch(method: &str, path: &str, body: &[u8], server: &Server) -> Response 
             | "/api/update"
             | "/api/update/check"
             | "/api/update/install"
+            | "/api/update/install-all"
             | CAPTURE,
         ) => Response::error(405, "méthode non autorisée"),
         _ => Response::error(404, "introuvable"),
@@ -546,6 +551,7 @@ fn status_info(server: &Server) -> Value {
         "edges_paused_by": s.edges_paused_by,
         "foreground": crate::programs::last_foreground(),
         "update": crate::update::info(),
+        "update_all": crate::update_all::info(),
     })
 }
 

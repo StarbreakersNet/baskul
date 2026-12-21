@@ -1865,6 +1865,7 @@ fn handle_action(action: Action) {
             set_login_item(!login_item_enabled());
             tray::changed();
         }
+        Action::UpdateAll => super::update_all(&path),
         Action::InstallUpdate => {
             if let Err(e) = crate::update::install(None) {
                 log::warn!("{e}");
