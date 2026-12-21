@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hostWithoutDefaultPort, shellCommand } from "@/utils/address";
+import { hostWithoutDefaultPort, shellArgument, shellCommand } from "@/utils/address";
 
 describe("adresses", () => {
   it("retire le port par défaut et les crochets IPv6", () => {
@@ -16,5 +16,11 @@ describe("adresses", () => {
     expect(shellCommand("/Applications/Mon Baskul/baskul", "switch here", "macos")).toBe(
       "'/Applications/Mon Baskul/baskul' switch here"
     );
+  });
+
+  it("met un nom de machine entre guillemets si besoin", () => {
+    expect(shellArgument("Atelier", "macos")).toBe("Atelier");
+    expect(shellArgument("PC salon", "windows")).toBe('"PC salon"');
+    expect(shellArgument("Mac d'Anna", "macos")).toBe("'Mac d'\\''Anna'");
   });
 });

@@ -181,7 +181,7 @@ async fn network_info() -> Result<Value, Error> {
     call("GET", "/api/network", None).await
 }
 
-/// Le clavier et la souris passent sur une machine (`primary` ou un nom).
+/// Le clavier et la souris passent sur une machine (`here` ou son nom).
 #[tauri::command]
 async fn switch_to(to: String) -> Result<Value, Error> {
     call("POST", "/api/switch", Some(json!({ "to": to }))).await

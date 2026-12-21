@@ -22,8 +22,8 @@ use crate::i18n;
 use crate::icon::Style;
 use crate::keymap::{self, *};
 use crate::net::{LinkHandle, PeerId};
-use crate::primary::{Decision, HookWatch, Host, PeerEvent, PrimaryCore, PrimaryOptions};
-use crate::protocol::{ClipHeader, ClipImage, ImageFormat, Message, MouseButton, Role, SwitchTo};
+use crate::primary::{Decision, Destination, HookWatch, Host, PeerEvent, PrimaryCore, PrimaryOptions};
+use crate::protocol::{ClipHeader, ClipImage, ImageFormat, Landing, Message, MouseButton, Role};
 use crate::secondary::Emulator;
 use crate::services::{self, ClipboardHooks, Services};
 use crate::status;
@@ -46,9 +46,10 @@ use windows_sys::Win32::Foundation::{
 use windows_sys::Win32::Graphics::Gdi::{
     AC_SRC_ALPHA, AC_SRC_OVER, ANTIALIASED_QUALITY, BI_BITFIELDS, BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BITMAPV5HEADER,
     BLENDFUNCTION, CLIP_DEFAULT_PRECIS, CreateCompatibleDC, CreateDIBSection, CreateFontW, DEFAULT_CHARSET,
-    DEFAULT_PITCH, DIB_RGB_COLORS, DeleteDC, DeleteObject, EnumDisplayMonitors, FW_SEMIBOLD, GdiFlush, GetDC,
-    GetMonitorInfoW, GetTextExtentPoint32W, HDC, HMONITOR, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromPoint,
-    OUT_DEFAULT_PRECIS, ReleaseDC, SelectObject, SetBkMode, SetTextColor, TRANSPARENT, TextOutW,
+    DEFAULT_PITCH, DIB_RGB_COLORS, DISPLAY_DEVICEW, DeleteDC, DeleteObject, EnumDisplayDevicesW, EnumDisplayMonitors,
+    FW_SEMIBOLD, GdiFlush, GetDC, GetMonitorInfoW, GetTextExtentPoint32W, HDC, HMONITOR, MONITOR_DEFAULTTONEAREST,
+    MONITORINFO, MONITORINFOEXW, MonitorFromPoint, OUT_DEFAULT_PRECIS, ReleaseDC, SelectObject, SetBkMode,
+    SetTextColor, TRANSPARENT, TextOutW,
 };
 use windows_sys::Win32::System::Console::{ATTACH_PARENT_PROCESS, AttachConsole};
 use windows_sys::Win32::System::DataExchange::{
@@ -105,6 +106,7 @@ const WM_APP_ACTIVE: u32 = WM_APP + 7;
 const WM_APP_BUBBLE: u32 = WM_APP + 8;
 const WM_APP_WAKE: u32 = WM_APP + 9;
 const WM_APP_GAMEPAD: u32 = WM_APP + 10;
+const WM_APP_MOVE: u32 = WM_APP + 11;
 
 /// Marque des entrées injectées par Baskul pour l'activité partagée : son
 /// propre crochet les laisse passer sans les traiter.
@@ -128,6 +130,12 @@ fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(Some(0)).collect()
 }
 
+/// Texte d'un tampon, jusqu'à son premier zéro.
+fn from_wide(buffer: &[u16]) -> String {
+    let len = buffer.iter().position(|c| *c == 0).unwrap_or(buffer.len());
+    String::from_utf16_lossy(&buffer[..len])
+}
+
 fn post(msg: u32, w: WPARAM, l: LPARAM) {
     let h = MAIN_HWND.load(Ordering::Acquire);
     if !h.is_null() {
@@ -142,24 +150,53 @@ fn cursor_pos() -> Option<Point> {
     if unsafe { GetCursorPos(&mut p) } != 0 { Some(Point::new(p.x, p.y)) } else { None }
 }
 
-fn monitors() -> Layout {
+/// Moniteurs, avec leur nom GDI (`\\.\DISPLAYn`).
+fn named_monitors() -> Vec<(String, Rect)> {
     unsafe extern "system" fn cb(hmon: HMONITOR, _hdc: HDC, _rc: *mut RECT, data: LPARAM) -> windows_sys::core::BOOL {
         // SAFETY: `data` pointe vers le Vec passé à EnumDisplayMonitors ci-dessous.
-        let v = unsafe { &mut *(data as *mut Vec<Rect>) };
+        let v = unsafe { &mut *(data as *mut Vec<(String, Rect)>) };
         // SAFETY: structure de nombres, initialisable à zéro.
-        let mut mi: MONITORINFO = unsafe { zeroed() };
-        mi.cbSize = size_of::<MONITORINFO>() as u32;
+        let mut mi: MONITORINFOEXW = unsafe { zeroed() };
+        mi.monitorInfo.cbSize = size_of::<MONITORINFOEXW>() as u32;
         // SAFETY: moniteur fourni par EnumDisplayMonitors, structure à la taille indiquée.
-        if unsafe { GetMonitorInfoW(hmon, &mut mi) } != 0 {
-            let r = mi.rcMonitor;
-            v.push(Rect::new(r.left, r.top, r.right, r.bottom));
+        if unsafe { GetMonitorInfoW(hmon, (&raw mut mi).cast::<MONITORINFO>()) } != 0 {
+            let r = mi.monitorInfo.rcMonitor;
+            v.push((from_wide(&mi.szDevice), Rect::new(r.left, r.top, r.right, r.bottom)));
         }
         1
     }
-    let mut v: Vec<Rect> = Vec::new();
+    let mut v: Vec<(String, Rect)> = Vec::new();
     // SAFETY: le rappel ne vit que pendant l'appel.
-    unsafe { EnumDisplayMonitors(null_mut(), null(), Some(cb), &mut v as *mut Vec<Rect> as LPARAM) };
-    Layout::new(v)
+    unsafe { EnumDisplayMonitors(null_mut(), null(), Some(cb), &mut v as *mut Vec<(String, Rect)> as LPARAM) };
+    v
+}
+
+fn monitors() -> Layout {
+    Layout::new(named_monitors().into_iter().map(|(_, rect)| rect).collect())
+}
+
+/// Chemins (`\\?\DISPLAY#…`) des écrans branchés sur la sortie `gdi_name` :
+/// plusieurs quand ils affichent la même image.
+fn device_paths(gdi_name: &str) -> Vec<String> {
+    let adapter = wide(gdi_name);
+    (0..)
+        .map_while(|i| {
+            // SAFETY: structure de nombres, initialisable à zéro.
+            let mut device: DISPLAY_DEVICEW = unsafe { zeroed() };
+            device.cb = size_of::<DISPLAY_DEVICEW>() as u32;
+            // SAFETY: nom terminé par un zéro, structure à la taille indiquée.
+            let found = unsafe { EnumDisplayDevicesW(adapter.as_ptr(), i, &mut device, EDD_GET_DEVICE_INTERFACE_NAME) };
+            (found != 0).then(|| from_wide(&device.DeviceID))
+        })
+        .collect()
+}
+
+/// Écran désigné par son chemin, le même après un rebranchement, ou par son
+/// nom GDI.
+fn find_display(id: &str) -> Option<Rect> {
+    let is_named =
+        |gdi: &str| gdi.eq_ignore_ascii_case(id) || device_paths(gdi).iter().any(|path| path.eq_ignore_ascii_case(id));
+    named_monitors().into_iter().find(|(gdi, _)| is_named(gdi)).map(|(_, rect)| rect)
 }
 
 fn message_box(text: &str, flags: MESSAGEBOX_STYLE) {
@@ -556,6 +593,14 @@ impl Host for WinHost {
 
     fn cursor(&self) -> Point {
         cursor_pos().unwrap_or_else(|| self.layout.bounds().center())
+    }
+
+    fn find_display(&self, id: &str) -> Option<Rect> {
+        find_display(id)
+    }
+
+    fn move_cursor(&mut self, pos: Point) {
+        post(WM_APP_MOVE, pos.x as isize as usize, pos.y as isize);
     }
 
     fn hide_cursor(&mut self, _at: Point) {
@@ -959,6 +1004,15 @@ fn do_show(pos: Point) {
     }
 }
 
+/// Déplace le curseur, déjà sur cette machine. Celui qu'une application cache
+/// (jeu en vue souris) reste en place, comme au retour (voir `do_hide`).
+fn do_move(pos: Point) {
+    if !is_remote() && !cursor_hidden_by_app() {
+        // SAFETY: déplacement du curseur.
+        unsafe { SetCursorPos(pos.x, pos.y) };
+    }
+}
+
 /// Vérifications périodiques en mode distant.
 fn watchdog() {
     if !is_remote() {
@@ -1165,6 +1219,10 @@ impl WinEmulator {
 impl Emulator for WinEmulator {
     fn layout(&mut self) -> Layout {
         monitors()
+    }
+
+    fn find_display(&mut self, id: &str) -> Option<Rect> {
+        find_display(id)
     }
 
     fn move_to(&mut self, p: Point, _dx: i32, _dy: i32) {
@@ -1672,7 +1730,7 @@ fn handle_action(action: Action) {
             with_primary(|s| s.core.return_home(&mut s.host));
         }
         Action::GoTo(name) => {
-            with_primary(|s| s.core.switch_to(&mut s.host, None, SwitchTo::Client(name)));
+            with_primary(|s| s.core.switch_to(&mut s.host, Destination::Client(name), Landing::default()));
         }
         Action::ReturnToPrimary => tray::return_to_primary(),
         Action::ToggleLock => {
@@ -1750,6 +1808,10 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) ->
         }
         WM_APP_SHOW => {
             do_show(Point::new(w as isize as i32, l as i32));
+            0
+        }
+        WM_APP_MOVE => {
+            do_move(Point::new(w as isize as i32, l as i32));
             0
         }
         WM_APP_RESTART => {

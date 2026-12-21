@@ -6,7 +6,7 @@
 use serde::{Deserialize, Serialize};
 
 /// Incrémenté à chaque changement incompatible du protocole.
-pub const PROTOCOL_VERSION: u32 = 5;
+pub const PROTOCOL_VERSION: u32 = 6;
 
 pub const DEFAULT_PORT: u16 = 24870;
 
@@ -58,14 +58,41 @@ impl Edge {
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 pub enum SwitchTo {
     Primary,
-    /// Pilotée, par son nom.
-    Client(String),
-    /// Dernière pilotée utilisée (à défaut, la première connectée).
-    LastClient,
-    /// Machine suivante : la principale, puis les pilotées dans l'ordre.
-    Next,
-    /// Pilotée d'où vient la demande.
-    Sender,
+    /// Principale ou pilotée, par son nom.
+    Named(String),
+    /// Machine d'où vient la demande.
+    Here,
+}
+
+/// Point visé sur la machine d'arrivée, seule à connaître ses écrans.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct Spot {
+    /// Fractions de l'écran (0 à 1), depuis son coin haut gauche.
+    pub x: f32,
+    pub y: f32,
+    /// Identifiant de l'écran pour le système d'arrivée ; `None` : l'écran principal.
+    pub display: Option<String>,
+}
+
+/// Façon d'arriver sur la machine visée par une bascule.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct Landing {
+    /// `None` : le curseur reprend là où il était.
+    pub at: Option<Spot>,
+    pub bubble: bool,
+}
+
+impl Default for Landing {
+    fn default() -> Landing {
+        Landing { at: None, bubble: true }
+    }
+}
+
+/// Bascule refusée par la principale. Chaque machine l'affiche dans sa langue.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+pub enum SwitchError {
+    UnknownName { name: String, connected: Vec<String> },
+    AmbiguousName { name: String, matches: Vec<String> },
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -123,10 +150,10 @@ pub enum Message {
         ratio: f32,
         exits: Vec<Edge>,
     },
-    /// Bascule par raccourci ou commande : le curseur de la pilotée reprend là
-    /// où il était.
+    /// Bascule par raccourci ou commande.
     Jump {
         exits: Vec<Edge>,
+        landing: Landing,
     },
     /// Les bords de sortie ont changé (une machine voisine s'est connectée ou
     /// déconnectée, la grille a changé).
@@ -167,7 +194,10 @@ pub enum Message {
     /// Commande `baskul switch` lancée sur la pilotée : c'est la principale
     /// qui décide où agissent le clavier et la souris.
     Switch {
+        /// Repris dans `SwitchReply`.
+        id: u32,
         to: SwitchTo,
+        landing: Landing,
     },
 
     // --- Dans les deux sens ---
@@ -197,6 +227,13 @@ pub enum Message {
     },
     ProbeReply {
         sent: u64,
+    },
+
+    // --- Principale → pilotée ---
+    /// Réponse à `Switch`.
+    SwitchReply {
+        id: u32,
+        error: Option<SwitchError>,
     },
 }
 
@@ -355,7 +392,11 @@ mod tests {
             Message::Refused { reason: "nom déjà pris".into() },
             Message::Ping,
             Message::Enter { edge: Edge::Left, ratio: 0.25, exits: vec![Edge::Left, Edge::Bottom] },
-            Message::Jump { exits: vec![Edge::Right] },
+            Message::Jump { exits: vec![Edge::Right], landing: Landing::default() },
+            Message::Jump {
+                exits: vec![],
+                landing: Landing { at: Some(Spot { x: 0.25, y: 0.6, display: Some("1A2B".into()) }), bubble: false },
+            },
             Message::Exits { exits: vec![] },
             Message::Motion { dx: -3, dy: 12 },
             Message::Button { button: MouseButton::Back, down: true },
@@ -363,7 +404,12 @@ mod tests {
             Message::Key { code: 0x070004, down: true, repeat: false },
             Message::ReleaseAll,
             Message::Leave { edge: Edge::Top, ratio: 0.5 },
-            Message::Switch { to: SwitchTo::Client("Atelier".into()) },
+            Message::Switch { id: 7, to: SwitchTo::Named("Atelier".into()), landing: Landing::default() },
+            Message::SwitchReply { id: 7, error: None },
+            Message::SwitchReply {
+                id: 8,
+                error: Some(SwitchError::UnknownName { name: "Grenier".into(), connected: vec!["Bureau".into()] }),
+            },
             Message::ClipStart { id: 7, header: 20, total: 100 },
             Message::ClipChunk { id: 7, data: vec![1, 2, 3] },
             Message::ClipCancel { id: 7 },

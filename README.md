@@ -167,16 +167,28 @@ D'autres applications (Keyboard Maestro, Raccourcis, AutoHotkey, scripts…) peu
 
 | Commande | Effet |
 |---|---|
-| `baskul switch primary` | Clavier et souris sur la machine principale |
-| `baskul switch secondary` | … sur la dernière pilotée utilisée |
-| `baskul switch Atelier` | … sur la pilotée « Atelier » (son nom affiché) |
+| `baskul switch Atelier` | Clavier et souris sur la machine « Atelier » (son nom affiché), principale ou pilotée |
 | `baskul switch here` | … sur la machine où la commande est lancée |
-| `baskul switch other` | Depuis la principale : la dernière pilotée ; depuis une pilotée : la principale |
-| `baskul switch next` | … sur la machine suivante (la principale, puis les pilotées dans l'ordre de la grille) |
-| `baskul switch toggle` | Aller-retour entre la principale et la dernière pilotée (ou cette pilotée) |
 | `baskul status` | État de Baskul, une information par ligne (`role`, `connected`, `peers`, `active`, `locked`) |
 
-Baskul doit être lancé sur la machine où la commande s'exécute ; lancée sur une pilotée, la commande est transmise à la principale. En cas d'erreur (Baskul pas lancé, machines pas connectées…), un message s'affiche sur la sortie d'erreur et le code de sortie vaut 1. Le chemin complet de la commande, prêt à copier, est dans les réglages (onglet Avancé). Sur macOS : `/Applications/Baskul.app/Contents/MacOS/baskul switch here`, par exemple dans une action « Execute Shell Script » de Keyboard Maestro. Sous Windows, `baskul.exe` est une application sans console : dans un script, lancez-la avec `start /wait` pour attendre son code de sortie.
+Les majuscules du nom ne comptent pas, sauf pour départager deux machines dont les noms ne diffèrent que par elles. Pour la machine suivante ou l'aller-retour, utilisez les raccourcis clavier.
+
+| Option de `switch` | Effet |
+|---|---|
+| `--at X,Y` | Place le curseur à cet endroit de l'écran : deux nombres de 0 à 1, depuis le coin haut gauche (`0.5,0.5` : au centre). Sans elle, le curseur reprend là où il était |
+| `--display ÉCRAN` | Écran visé par `--at` (par défaut, ou s'il est introuvable : l'écran principal de la machine) |
+| `--no-bubble` | Sans bulle d'arrivée, pour cette fois |
+
+`--at` marche aussi quand le clavier et la souris sont déjà sur la machine : seul le curseur bouge. Une position vide (`--at ","` ou `--at ""`) ou un écran vide compte comme non donné : une application peut donc toujours passer ces options, même sans position à transmettre. Sous Windows, un curseur caché par une application (jeu en vue souris) reste en place au retour sur la principale.
+
+L'écran est désigné par un identifiant de la machine **d'arrivée** :
+
+| Système | Identifiant |
+|---|---|
+| Windows | Chemin du moniteur (`\\?\DISPLAY#…`, le `monitorDevicePath` de DisplayConfig), le même après un rebranchement ; ou nom GDI (`\\.\DISPLAY1`) |
+| macOS | UUID de l'écran (`CGDisplayCreateUUIDFromDisplayID`), le même après un rebranchement ; ou son numéro (`CGDirectDisplayID`) |
+
+Baskul doit être lancé sur la machine où la commande s'exécute ; lancée sur une pilotée, la commande est transmise à la principale. En cas d'erreur (Baskul pas lancé, nom inconnu, machines pas connectées…), un message s'affiche sur la sortie d'erreur et le code de sortie vaut 1. Le chemin complet de la commande, prêt à copier, est dans les réglages (onglet Avancé). Sur macOS : `/Applications/Baskul.app/Contents/MacOS/baskul switch here`, par exemple dans une action « Execute Shell Script » de Keyboard Maestro. Sous Windows, `baskul.exe` est une application sans console : dans un script, lancez-la avec `start /wait` pour attendre son code de sortie.
 
 ### Correspondance des touches (position physique)
 
@@ -408,6 +420,7 @@ Trois crates, du plus général au plus particulier :
 core/src/          cœur (baskul-core)
   lib.rs           liste des modules, version
   services.rs      assemblage : réseau + presse-papiers + routage, commande `switch`
+  switch.rs        machine désignée par son nom (commande `switch`)
   config.rs        configuration TOML commentée (créée au 1er lancement)
   protocol.rs      messages (postcard)
   crypto.rs        chiffrement Noise NNpsk0 (clé dérivée du secret)

@@ -22,7 +22,7 @@ import { useCopy } from "@/composables/useCopy";
 import { useSettingsStore } from "@/stores/settings";
 import { useStatusStore } from "@/stores/status";
 import { useTransferStore } from "@/stores/transfer";
-import { shellCommand } from "@/utils/address";
+import { shellArgument, shellCommand } from "@/utils/address";
 import type { BaskulConfig } from "@/types/Config";
 import type { ChoiceOption } from "@/types/Choice";
 import type { DaemonInfo } from "@/types/Daemon";
@@ -34,7 +34,6 @@ const { info } = defineProps<{
 }>();
 
 const LOG_LEVELS = ["error", "warn", "info", "debug", "trace"];
-const COMMANDS = ["switch here", "switch primary", "switch next", "switch toggle", "status"];
 
 const settings = useSettingsStore();
 const statusStore = useStatusStore();
@@ -66,12 +65,13 @@ async function chooseImport() {
 }
 
 // "Copier" donne la commande complète, avec le chemin de Baskul sur cette machine
-const commands = computed(() =>
-  COMMANDS.map(args => ({
+const commands = computed(() => {
+  const names = statusStore.status?.peers.map(peer => shellArgument(peer.name, info.os)) ?? [];
+  return ["switch here", ...names.map(name => `switch ${name}`), "status"].map(args => ({
     shown: `baskul ${args}`,
     full: shellCommand(info.exe ?? "baskul", args, info.os),
-  }))
-);
+  }));
+});
 </script>
 
 <template>

@@ -61,9 +61,8 @@ pub struct Args {
 }
 
 impl Args {
-    fn parse() -> Result<Args, String> {
+    fn parse(mut it: impl Iterator<Item = String>) -> Result<Args, String> {
         let mut a = Args::default();
-        let mut it = std::env::args().skip(1);
         while let Some(arg) = it.next() {
             match arg.as_str() {
                 "--config" | "-c" => {
@@ -72,10 +71,14 @@ impl Args {
                 "--console" => a.console = true,
                 "--settings" => a.settings = true,
                 "switch" => {
-                    let to = it
-                        .next()
-                        .ok_or("switch attend une cible : primary, secondary, toggle, here, other, next ou un nom")?;
-                    a.command = Some(cli::Command::Switch(to));
+                    let to = it.next().ok_or("switch attend le nom d'une machine, ou here")?;
+                    a.command = Some(cli::Command::Switch(cli::Switch { to, ..Default::default() }));
+                }
+                "--at" | "--display" | "--no-bubble" => {
+                    let Some(cli::Command::Switch(switch)) = &mut a.command else {
+                        return Err(format!("{arg} s'utilise après switch MACHINE"));
+                    };
+                    switch.set_option(&arg, || it.next())?;
                 }
                 "status" => a.command = Some(cli::Command::Status),
                 platform::RELAUNCH_ARG => a.relaunched = true,
@@ -90,16 +93,18 @@ impl Args {
                 "--help" | "-h" => {
                     println!(
                         "baskul {VERSION}\n\nUsage : baskul [--config FICHIER] [--console] [--settings]\n       \
-                         baskul [--config FICHIER] switch CIBLE\n       \
+                         baskul [--config FICHIER] switch MACHINE [--at X,Y] [--display ÉCRAN] [--no-bubble]\n       \
                          baskul [--config FICHIER] status\n\n  \
                          --config FICHIER  fichier de configuration (défaut : {})\n  \
                          --console         affiche aussi le journal dans le terminal\n  \
                          --settings        ouvre la fenêtre de réglages\n  \
                          --print-config    affiche une configuration par défaut\n  \
-                         switch CIBLE      le clavier et la souris passent sur la machine principale\n                    \
-                         (primary), la dernière pilotée (secondary), celle-ci (here),\n                    \
-                         une autre (other), celle où ils ne sont pas (toggle), la\n                    \
-                         suivante (next) ou une pilotée donnée par son nom\n  \
+                         switch MACHINE    le clavier et la souris passent sur la machine de ce nom,\n                    \
+                         ou sur celle-ci (here)\n  \
+                         --at X,Y          place le curseur à cet endroit de l'écran (de 0 à 1 depuis\n                    \
+                         le coin haut gauche, comme 0.25,0.6)\n  \
+                         --display ÉCRAN   écran visé par --at (défaut : l'écran principal)\n  \
+                         --no-bubble       sans bulle d'arrivée\n  \
                          status            état de Baskul (rôle, machines connectées, machine active)",
                         config::default_config_path().display()
                     );
@@ -205,7 +210,7 @@ impl Prepared {
 /// lancée ouvre sa fenêtre de réglages, et ce processus se termine),
 /// configuration, journaux, API locale.
 pub fn prepare() -> Prepared {
-    let args = match Args::parse() {
+    let args = match Args::parse(std::env::args().skip(1)) {
         Ok(a) => a,
         // Commande lancée par une autre application : erreur dans le
         // terminal seulement.
@@ -322,5 +327,32 @@ fn start_config_error(path: &Path, args: Args, e: &str) {
             "Erreur dans la configuration :\n{e}\n\nFichier : {}\n\nCorrigez-la puis relancez Baskul.",
             path.display()
         ));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parse(args: &[&str]) -> Result<Option<cli::Command>, String> {
+        Args::parse(args.iter().map(ToString::to_string)).map(|a| a.command)
+    }
+
+    #[test]
+    fn switch_options() {
+        let switch = |at, display: Option<&str>, no_bubble| {
+            let display = display.map(str::to_string);
+            Ok(Some(cli::Command::Switch(cli::Switch { to: "Atelier".into(), at, display, no_bubble })))
+        };
+        assert_eq!(parse(&["switch", "Atelier"]), switch(None, None, false));
+        let id = r"\\?\DISPLAY#ABC";
+        assert_eq!(
+            parse(&["switch", "Atelier", "--at", "0.25,0.5", "--display", id, "--no-bubble"]),
+            switch(Some((0.25, 0.5)), Some(id), true)
+        );
+        assert_eq!(parse(&["switch", "Atelier", "--at", ",", "--display", ""]), switch(None, None, false));
+        assert!(parse(&["switch"]).is_err());
+        assert!(parse(&["switch", "Atelier", "--at"]).is_err());
+        assert!(parse(&["status", "--no-bubble"]).is_err());
     }
 }
