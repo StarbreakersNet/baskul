@@ -7,7 +7,7 @@ import type { LatencyInfo } from "@/types/Latency";
 import type { PairingState } from "@/types/Pairing";
 import type { ProfilesInfo } from "@/types/Profiles";
 import type { NetworkInfo } from "@/types/Network";
-import type { UpdateInfo } from "@/types/Update";
+import type { UpdateAllInfo, UpdateInfo } from "@/types/Update";
 
 interface RestartResult {
   restart: boolean;
@@ -41,6 +41,7 @@ export const daemonClient = {
   switchTo: (to: string) => invoke("switch_to", { to }),
   checkUpdate: () => invoke<UpdateInfo>("update_action", { action: "check" }),
   installUpdate: () => invoke<UpdateInfo>("update_action", { action: "install" }),
+  updateAll: () => invoke<UpdateAllInfo>("update_action", { action: "installAll" }),
   start: () => invoke("start_daemon"),
   launchOptions: () => invoke<{ welcome: boolean }>("launch_options"),
 };

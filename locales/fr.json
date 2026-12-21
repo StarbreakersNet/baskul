@@ -14,6 +14,7 @@
       "goTo": "Aller sur \"{name}\"",
       "returnTo": "Revenir sur \"{name}\"",
       "updateReady": "Redémarrer pour mettre à jour ({version})",
+      "updateAll": "Mettre à jour toutes les machines",
       "profile": "Profil \"{name}\""
     },
     "status": {
@@ -48,6 +49,16 @@
       "disconnected": "\"{peer}\" s'est déconnectée",
       "edgesPaused": "Bascule par les bords suspendue : \"{program}\" est au premier plan",
       "edgesResumed": "Bascule par les bords rétablie"
+    },
+    "update": {
+      "downloadFailed": "téléchargement impossible",
+      "versionNotFound": "nouvelle version introuvable",
+      "disconnected": "connexion perdue",
+      "timeout": "pas de réponse à temps",
+      "manualHere": "cette machine doit être mise à jour à la main",
+      "primaryOnly": "à lancer depuis la machine principale",
+      "alreadyRunning": "une mise à jour est déjà en cours",
+      "stopped": "échec sur {names} : la mise à jour a été arrêtée"
     }
   },
   "app": {
@@ -454,7 +465,26 @@
       "readyTitle": "Baskul {version} est prêt",
       "readyText": "Redémarrez pour installer la nouvelle version ; cette fenêtre se rouvre ensuite.",
       "unsavedTitle": "Modifications non enregistrées",
-      "unsavedText": "Elles seront perdues. Redémarrer quand même ?"
+      "unsavedText": "Elles seront perdues. Redémarrer quand même ?",
+      "all": {
+        "start": "Tout mettre à jour",
+        "onlyHere": "Cette machine seulement",
+        "readyText": "Les machines connectées peuvent être mises à jour en même temps que celle-ci, sans aller sur chacune.",
+        "outdatedTitle": "Des machines ne sont pas à jour",
+        "outdatedText": "Version plus ancienne que celle-ci : {names}.",
+        "runningTitle": "Mise à jour de toutes les machines",
+        "preparingText": "Chaque machine télécharge la nouvelle version. Rien n'est encore installé.",
+        "installingText": "Les machines installent la nouvelle version et redémarrent, celle-ci en dernier.",
+        "failedTitle": "Mise à jour impossible",
+        "waiting": "Préparation…",
+        "downloading": "Téléchargement : {percent} %",
+        "ready": "Prête",
+        "installing": "Installation…",
+        "updated": "À jour",
+        "manual": "À mettre à jour sur place",
+        "failed": "Échec",
+        "stopped": "Pas installée"
+      }
     },
     "splash": {
       "connecting": "Connexion à Baskul…"

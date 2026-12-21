@@ -88,6 +88,7 @@ impl tray::Backend for LinuxTray {
                     open_in_editor(dir);
                 }
             }
+            Action::UpdateAll => super::update_all(&self.config_path),
             Action::InstallUpdate => {
                 if let Err(e) = crate::update::install(None) {
                     log::warn!("{e}");

@@ -121,6 +121,47 @@ impl MouseButton {
     }
 }
 
+/// Mise à jour de toutes les machines, menée par la principale. Chaque pilotée
+/// télécharge elle-même la version publiée : aucun programme ne passe par ici.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+pub enum UpdateMessage {
+    /// Principale → pilotée : télécharge `version`, ou une plus récente. Le
+    /// `Report` qui suit la fin de cette préparation reprend `order`.
+    Prepare { order: u64, version: String },
+    /// Principale → pilotée : installe la version téléchargée et redémarre.
+    Install,
+    /// Pilotée → principale, à la connexion puis à chaque changement.
+    Report(UpdateReport),
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+pub struct UpdateReport {
+    /// Version installée.
+    pub version: String,
+    /// Dernier `Prepare` terminé (0 : aucun).
+    pub answered: u64,
+    pub state: UpdateProgress,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+pub enum UpdateProgress {
+    Idle,
+    /// Recherche (`total` à 0) ou téléchargement, en octets.
+    Downloading {
+        done: u64,
+        total: u64,
+    },
+    Ready {
+        version: String,
+    },
+    /// Nouvelle version que cette machine ne sait pas installer elle-même.
+    Manual,
+    Installing,
+    Failed {
+        reason: String,
+    },
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub enum Message {
     /// Présentation : la pilotée se présente, la principale répond par sa
@@ -235,6 +276,11 @@ pub enum Message {
         id: u32,
         error: Option<SwitchError>,
     },
+
+    // --- Dans les deux sens ---
+    /// Une version qui ne connaît pas ce message l'ignore : elle est signalée
+    /// comme "à mettre à jour sur place".
+    Update(UpdateMessage),
 }
 
 impl Message {
@@ -414,6 +460,13 @@ mod tests {
             Message::ClipChunk { id: 7, data: vec![1, 2, 3] },
             Message::ClipCancel { id: 7 },
             Message::UserActive,
+            Message::Update(UpdateMessage::Prepare { order: 7, version: "0.10.0".into() }),
+            Message::Update(UpdateMessage::Install),
+            Message::Update(UpdateMessage::Report(UpdateReport {
+                version: "0.9.2".into(),
+                answered: 7,
+                state: UpdateProgress::Ready { version: "0.10.0".into() },
+            })),
         ];
         for m in msgs {
             let b = m.encode();

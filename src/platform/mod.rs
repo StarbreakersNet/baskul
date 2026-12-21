@@ -137,6 +137,15 @@ pub fn open_settings(path: &Path, welcome: bool) -> bool {
     }
 }
 
+/// Menu de l'icône : met à jour toutes les machines ; la fenêtre montre où
+/// en est chacune.
+pub fn update_all(path: &Path) {
+    if let Err(e) = crate::update_all::launch() {
+        log::warn!("{e}");
+    }
+    open_settings(path, false);
+}
+
 /// Relance Baskul avec les mêmes arguments puis quitte ce processus.
 pub fn relaunch(args: &crate::Args) -> ! {
     let mut argv = args.to_vec();

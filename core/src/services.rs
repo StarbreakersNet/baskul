@@ -8,7 +8,9 @@ use crate::i18n;
 use crate::iface;
 use crate::net::{self, LinkEvent, LinkHandle, NetSettings, PeerId};
 use crate::primary::{ACTIVITY_INTERVAL, PeerEvent, RECONNECT_GRACE, WAKE_AFTER};
-use crate::protocol::{ClipHeader, ClipImage, DEFAULT_PORT, Landing, Message, Role, SwitchError, SwitchTo};
+use crate::protocol::{
+    ClipHeader, ClipImage, DEFAULT_PORT, Landing, Message, Role, SwitchError, SwitchTo, UpdateMessage,
+};
 use crate::secondary::{self, Emulator, SecondaryCore};
 use crate::switch;
 use crossbeam_channel::{Receiver, Sender, bounded, unbounded};
@@ -101,6 +103,23 @@ fn switch_event(
     switch::destination(to, sender, primary, &clients).map(|to| PeerEvent::Switch { to, landing })
 }
 
+static LINK: Mutex<Option<LinkHandle>> = Mutex::new(None);
+
+/// Connexions aux autres machines, une fois les services démarrés.
+pub fn link() -> Option<LinkHandle> {
+    LINK.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+type UpdateFn = Box<dyn Fn(PeerId, UpdateMessage) + Send + Sync>;
+
+static UPDATE: OnceLock<UpdateFn> = OnceLock::new();
+
+/// Enregistre la fonction qui reçoit les messages de mise à jour des autres
+/// machines. Appelée depuis le thread réseau : elle ne doit pas attendre.
+pub fn set_update_handler(f: impl Fn(PeerId, UpdateMessage) + Send + Sync + 'static) {
+    let _ = UPDATE.set(Box::new(f));
+}
+
 /// Fonctions du presse-papiers propres à la plateforme.
 #[derive(Clone, Copy)]
 pub struct ClipboardHooks {
@@ -184,6 +203,11 @@ pub fn start_services(
                     clip(ClipEvent::Chunk { peer, id, data })
                 }
                 LinkEvent::Message { peer, msg: Message::ClipCancel { id } } => clip(ClipEvent::Cancel { peer, id }),
+                LinkEvent::Message { peer, msg: Message::Update(msg) } => {
+                    if let Some(f) = UPDATE.get() {
+                        f(peer, msg);
+                    }
+                }
                 LinkEvent::Connected { peer, name, os } => {
                     clip(ClipEvent::Connected { peer });
                     input(LinkEvent::Connected { peer, name, os });
@@ -196,6 +220,7 @@ pub fn start_services(
             }
         },
     );
+    *LINK.lock().unwrap_or_else(|e| e.into_inner()) = Some(link.clone());
     let clipboard = clipboard::start(move || SystemBackend::new(hooks), settings.clipboard.clone(), link.clone());
     let _ = clip_cell.set(clipboard.clone());
     // Connexions établies avant que le presse-papiers soit prêt.
@@ -519,6 +544,18 @@ mod tests {
         assert!(peer_rx.try_recv().is_err());
         salon.link.send_input(to_primary, Message::UserActive);
         assert_eq!(peer_rx.recv_timeout(Duration::from_secs(5)).unwrap(), PeerEvent::UserActive { from: id_s });
+
+        // Mise à jour : l'ordre et la réponse passent par la même fonction, ici
+        // commune aux trois machines.
+        let (update_tx, update_rx) = unbounded();
+        set_update_handler(move |peer, msg| {
+            let _ = update_tx.send((peer, msg));
+        });
+        let order = UpdateMessage::Prepare { order: 1, version: "0.10.0".into() };
+        link.send_input(id_s, Message::Update(order.clone()));
+        assert_eq!(update_rx.recv_timeout(Duration::from_secs(5)).unwrap(), (to_primary, order));
+        salon.link.send_input(to_primary, Message::Update(UpdateMessage::Install));
+        assert_eq!(update_rx.recv_timeout(Duration::from_secs(5)).unwrap(), (id_s, UpdateMessage::Install));
 
         // Coupure d'Atelier : la principale le voit, Salon reste connectée.
         drop(atelier);

@@ -1,5 +1,5 @@
 import type { BaskulConfig, Role } from "@/types/Config";
-import type { UpdateInfo } from "@/types/Update";
+import type { UpdateAllInfo, UpdateInfo } from "@/types/Update";
 
 export interface Peer {
   name: string;
@@ -50,6 +50,7 @@ export interface DaemonStatus {
   /** Dernier programme au premier plan, hors Baskul */
   foreground: string | null;
   update: UpdateInfo;
+  update_all: UpdateAllInfo;
 }
 
 export interface CommandError {

@@ -6,6 +6,8 @@
 //! Les téléchargements passent par `curl`, présent sur macOS et sur Windows
 //! (depuis Windows 10 1803) : aucune bibliothèque TLS à embarquer.
 
+use crate::i18n;
+use crate::protocol::UpdateProgress;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
@@ -96,6 +98,20 @@ pub fn ready_version() -> Option<String> {
     }
 }
 
+/// État pour la principale, qui met à jour toutes les machines.
+pub fn progress() -> UpdateProgress {
+    match state() {
+        State::Idle | State::UpToDate => UpdateProgress::Idle,
+        State::Checking => UpdateProgress::Downloading { done: 0, total: 0 },
+        State::Downloading { done, total, .. } => UpdateProgress::Downloading { done, total },
+        State::Ready { version, .. } => UpdateProgress::Ready { version },
+        State::Available { .. } if can_install() => UpdateProgress::Failed { reason: i18n::t("update.downloadFailed") },
+        State::Available { .. } => UpdateProgress::Manual,
+        State::Installing { .. } => UpdateProgress::Installing,
+        State::Error { message } => UpdateProgress::Failed { reason: message },
+    }
+}
+
 /// Vérifications automatiques : peu après le démarrage, puis toutes les six
 /// heures.
 pub fn start_auto_check() {
@@ -124,26 +140,83 @@ fn check(manual: bool) {
         s.busy = true;
         s.state = State::Checking;
     }
+    search(manual);
+}
+
+/// Cherche et télécharge la dernière version, et attend la fin. Une version
+/// déjà prête est gardée, sauf si une plus récente est parue depuis.
+pub fn prepare_latest() {
+    match reserve() {
+        Some(State::Ready { version, .. }) => refresh(&version),
+        Some(_) => search(true),
+        None => {}
+    }
+}
+
+/// Attend la fin de la recherche en cours et prend sa place. Renvoie l'état
+/// trouvé ; `None` : une installation est en cours.
+fn reserve() -> Option<State> {
+    loop {
+        {
+            let mut s = shared();
+            if matches!(s.state, State::Installing { .. }) {
+                return None;
+            }
+            if !s.busy {
+                let found = s.state.clone();
+                s.busy = true;
+                if !matches!(found, State::Ready { .. }) {
+                    s.state = State::Checking;
+                }
+                return Some(found);
+            }
+        }
+        std::thread::sleep(Duration::from_millis(250));
+    }
+}
+
+/// Remplace la version `ready`, déjà téléchargée, si une plus récente est parue.
+fn refresh(ready: &str) {
+    let newer = find_update().unwrap_or_else(|e| {
+        log::warn!("recherche de mise à jour : {e}");
+        None
+    });
+    let mut s = shared();
+    s.checked_at = Some(now_ms());
+    match newer {
+        Some(release) if is_newer(&release.version, ready) && matches!(s.state, State::Ready { .. }) => {
+            s.archive = None;
+            s.state = State::Checking;
+            drop(s);
+            fetch(release);
+        }
+        _ => s.busy = false,
+    }
+}
+
+fn search(manual: bool) {
     let result = find_update();
     {
         let mut s = shared();
         s.checked_at = Some(now_ms());
     }
-    let release = match result {
-        Ok(Some(r)) => r,
+    match result {
+        Ok(Some(release)) => fetch(release),
         Ok(None) => {
             if manual {
                 log::info!("Baskul est à jour ({})", crate::VERSION);
             }
             finish(State::UpToDate);
-            return;
         }
         Err(e) => {
             log::warn!("recherche de mise à jour : {e}");
             finish(State::Error { message: e });
-            return;
         }
-    };
+    }
+}
+
+/// Télécharge une nouvelle version.
+fn fetch(release: Release) {
     log::info!("nouvelle version disponible : {}", release.version);
     let available =
         State::Available { version: release.version.clone(), notes: release.notes.clone(), url: release.url.clone() };
@@ -258,7 +331,7 @@ fn version_numbers(v: &str) -> Option<Vec<u64>> {
     v.split('.').map(|n| n.parse().ok()).collect()
 }
 
-fn is_newer(candidate: &str, current: &str) -> bool {
+pub fn is_newer(candidate: &str, current: &str) -> bool {
     match (version_numbers(candidate), version_numbers(current)) {
         (Some(a), Some(b)) => a > b,
         _ => false,

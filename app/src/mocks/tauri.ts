@@ -1,6 +1,6 @@
 // Faux Baskul pour `yarn dev:mock` : le front tourne seul dans un navigateur, sans Tauri ni Rust.
 // Chargé par main.ts dans ce mode seulement, jamais dans le build. État choisi dans l'adresse :
-// ?state=connected|waiting|error|offline&role=primary|secondary&welcome
+// ?state=connected|waiting|error|offline&role=primary|secondary&welcome&update=ready|outdated|failed
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import type { InvokeArgs } from "@tauri-apps/api/core";
 import en from "@locales/en.json";
@@ -13,7 +13,7 @@ import type { LatencyInfo } from "@/types/Latency";
 import type { NetworkInfo } from "@/types/Network";
 import type { PairingState } from "@/types/Pairing";
 import type { ProfilesInfo } from "@/types/Profiles";
-import type { UpdateInfo } from "@/types/Update";
+import type { MachineUpdate, UpdateAllInfo, UpdateInfo } from "@/types/Update";
 import { i18n } from "@/utils/locale";
 
 type Scenario = "connected" | "waiting" | "error" | "offline";
@@ -28,6 +28,7 @@ interface MockState {
   profiles: Record<string, BaskulConfig>;
   activity: ActivityEvent[];
   activityVersion: number;
+  updateAllStartedAt: number | null;
 }
 
 const VERSION = "0.8.0";
@@ -38,6 +39,9 @@ const CAPTURE_MS = 1500;
 const START_MS = 1200;
 const PAIRING_MS = 4000;
 const LOG_LINES = 40;
+const NEW_VERSION = "0.9.0";
+const DOWNLOAD_MS = 5000;
+const DOWNLOAD_SIZE = 9_000_000;
 
 // Comme Tauri, qui sérialise les arguments en JSON : la config arrive en objet réactif de Vue
 function copyAsJson<T>(value: T): T {
@@ -169,13 +173,59 @@ function connectionOf(state: MockState) {
 }
 
 function updateInfo(): UpdateInfo {
+  const isReady = param("update") === "ready" || param("update") === "failed";
   return {
-    state: "upToDate",
+    ...(isReady
+      ? { state: "ready", version: NEW_VERSION, notes: "", url: "" }
+      : { state: "upToDate" }),
     current: VERSION,
     checkedAt: Date.now() - 3_600_000,
     canInstall: true,
     releases: "https://github.com/StarbreakersNet/baskul/releases",
   };
+}
+
+function machineUpdate(name: string, index: number, elapsed: number): MachineUpdate {
+  const done = Math.min(1, elapsed / (DOWNLOAD_MS * (index + 1)));
+  if (param("update") === "failed" && index === 1 && done === 1) {
+    return { name, step: "failed", message: "GitHub injoignable" };
+  }
+  return done < 1
+    ? { name, step: "preparing", done: done * DOWNLOAD_SIZE, total: DOWNLOAD_SIZE }
+    : { name, step: "ready" };
+}
+
+function updateAllInfo(state: MockState): UpdateAllInfo {
+  const names = connectionOf(state).connected.map(peer => peer.name);
+  const isPrimary = state.config.role === "primary" && names.length > 0;
+  const outdated = isPrimary && param("update") === "outdated" ? names.slice(0, 1) : [];
+  const elapsed = Date.now() - (state.updateAllStartedAt ?? Date.now());
+  const machines = state.updateAllStartedAt
+    ? names.map((name, index) => machineUpdate(name, index, elapsed))
+    : [];
+  const failed = machines.find(machine => machine.step === "failed");
+  let phase: UpdateAllInfo["phase"] = "idle";
+  if (machines.length) {
+    phase = machines.every(machine => machine.step === "ready") ? "installing" : "preparing";
+  }
+  return {
+    available:
+      isPrimary &&
+      (phase === "idle" || !!failed) &&
+      (outdated.length > 0 || updateInfo().state === "ready"),
+    outdated,
+    phase: failed ? "failed" : phase,
+    version: NEW_VERSION,
+    error: failed ? `échec sur ${failed.name} : la mise à jour a été arrêtée` : null,
+    machines,
+  };
+}
+
+function updateAction(state: MockState, action: unknown) {
+  if (action === "installAll") {
+    state.updateAllStartedAt = Date.now();
+  }
+  return action === "installAll" ? updateAllInfo(state) : updateInfo();
 }
 
 function offlineError(): CommandError {
@@ -201,6 +251,7 @@ function status(state: MockState): DaemonStatus {
     version: VERSION,
     started: state.started,
     update: updateInfo(),
+    update_all: updateAllInfo(state),
     activity: state.activityVersion,
     edges_paused_by: null,
     foreground: "firefox",
@@ -378,7 +429,7 @@ function handle(state: MockState, cmd: string, args: InvokeArgs | undefined): un
     "network_info": () => network(),
     "capture_hotkey": () => capture(state, payload.action),
     "switch_to": () => switchTo(state, payload.to),
-    "update_action": () => updateInfo(),
+    "update_action": () => updateAction(state, payload.action),
     "start_daemon": () => startDaemon(state),
     "launch_options": () => ({ welcome: param("welcome") !== null }),
     "read_activity": () => ({ events: state.activity }),
@@ -418,6 +469,7 @@ export function installTauriMock() {
     profiles: {},
     activity: sampleActivity(),
     activityVersion: 1,
+    updateAllStartedAt: null,
   };
   state.profiles = { Bureau: copyAsJson(state.config) };
   mockWindows("main");
