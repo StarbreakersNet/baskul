@@ -1,7 +1,24 @@
 @use "@/assets/variables";
 
-body {
+// Seules les zones prévues défilent : jamais la fenêtre, que macOS étirerait en bout de course
+html,
+body,
+#app {
+  height: 100%;
   margin: 0;
+  overflow: hidden;
+}
+
+html {
+  overscroll-behavior: none;
+}
+
+.n-scrollbar-container,
+.v-vl {
+  overscroll-behavior-y: contain;
+}
+
+body {
   -webkit-font-smoothing: antialiased;
 }
 
