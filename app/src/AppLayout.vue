@@ -13,6 +13,7 @@ import { useDialog, useMessage, useThemeVars } from "naive-ui";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useI18n } from "vue-i18n";
 import HButton from "@/components/c/hButton.vue";
+import HCard from "@/components/c/hCard.vue";
 import HLayout from "@/components/c/hLayout.vue";
 import HLayoutContent from "@/components/c/hLayoutContent.vue";
 import HLayoutSider from "@/components/c/hLayoutSider.vue";
@@ -204,10 +205,10 @@ onMounted(async () => {
           ]">
           <update-banner v-if="!isWaitingForDaemon" />
           <transition mode="out-in" name="fade">
-            <div v-if="isWaitingForDaemon && !isLoading" class="app-offline">
-              <brand-mark class="app-offline-mark" :size="120" />
+            <h-card v-if="isWaitingForDaemon && !isLoading" class="app-offline">
+              <brand-mark class="app-offline-mark" :size="112" />
               <h-text class="app-offline-title" strong>{{ $t("layout.offlineTitle") }}</h-text>
-              <h-text depth="3">{{ $t("layout.offlineText") }}</h-text>
+              <h-text depth="2">{{ $t("layout.offlineText") }}</h-text>
               <h-button
                 class="app-offline-start"
                 :loading="statusStore.phase === 'starting'"
@@ -216,7 +217,7 @@ onMounted(async () => {
                 @click="statusStore.start()">
                 {{ $t("layout.start") }}
               </h-button>
-            </div>
+            </h-card>
             <div v-else-if="!isWaitingForDaemon" class="app-view">
               <!-- Sortie de durée nulle : sinon Vue attendrait la fin des transitions propres aux composants -->
               <router-view v-slot="{ Component }">
@@ -287,7 +288,20 @@ $gap: variables.$panel-gap;
 }
 
 .app-heading {
+  position: relative;
+  isolation: isolate;
   min-width: 0;
+
+  // Les points animés s'effacent autour du titre au lieu de passer sous le texte
+  &::before {
+    position: absolute;
+    inset: -12px -24px -12px -10px;
+    z-index: -1;
+    border-radius: 24px;
+    background: v-bind("themeVars.bodyColor");
+    filter: blur(6px);
+    content: "";
+  }
 }
 
 .app-title {
@@ -351,24 +365,28 @@ $gap: variables.$panel-gap;
 }
 
 .app-offline {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 64px 0;
+  max-width: 480px;
+  margin: 9vh auto 0;
+  padding: 24px 12px;
   text-align: center;
 }
 
 .app-offline-mark {
+  display: block;
+  margin: 0 auto 12px;
   filter: grayscale(0.7);
   opacity: 0.55;
 }
 
 .app-offline-title {
+  display: block;
+  margin-bottom: 6px;
   font-size: 22px;
 }
 
 .app-offline-start {
-  margin-top: 22px;
+  display: flex;
+  margin: 24px auto 0;
 }
 
 .app-fade-leave-active {

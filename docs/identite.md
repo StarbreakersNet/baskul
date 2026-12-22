@@ -121,6 +121,7 @@ Une grille de points derrière les panneaux, que du bruit simplex fait grossir e
 | Onde | `ripple` | Toutes les trois secondes, une onde part de la pastille d'état, dans la couleur de la connexion |
 | Aucun | `none` | Pas de fond, panneaux opaques |
 
+- **Jamais de texte directement sur le fond** : un texte est dans une carte, ou sur un aplat de la couleur du fond. Le titre de la page a un aplat aux bords flous, autour duquel les points s'effacent (`.app-heading`) ; le profil et l'état ont une pastille (`.app-pill`) ; "Baskul n'est pas lancé" est dans une carte.
 - Code : `AppBackground.vue` (un `<canvas>` derrière `NLayout`), motifs dans `utils/backgroundPatterns.ts`, bruit dans `utils/noise.ts`.
 - Couleurs : accent et neutre du thème Naive UI, et les deux voisines de l'accent (teinte tournée de ±`NEIGHBOUR_HUE`, 40°).
 - 25 images par seconde au plus ; cadence réduite si une image coûte trop (grand écran), jusqu'à 8 par seconde. Arrêté quand la fenêtre est cachée, une seule image fixe si le système demande moins de mouvement.
