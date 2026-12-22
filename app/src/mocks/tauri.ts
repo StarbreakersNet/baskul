@@ -1,6 +1,7 @@
 // Faux Baskul pour `yarn dev:mock` : le front tourne seul dans un navigateur, sans Tauri ni Rust.
 // Chargé par main.ts dans ce mode seulement, jamais dans le build. État choisi dans l'adresse :
 // ?state=connected|waiting|error|offline&role=primary|secondary&os=windows|macos|linux&welcome
+// &buttons=close,minimize,maximize: (boutons de fenêtre du bureau, sous Linux)
 // &update=ready|outdated|failed
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import type { InvokeArgs } from "@tauri-apps/api/core";
@@ -486,6 +487,7 @@ function handle(state: MockState, cmd: string, args: InvokeArgs | undefined): un
     "switch_to": () => switchTo(state, payload.to),
     "update_action": () => updateAction(state, payload.action),
     "start_daemon": () => startDaemon(state),
+    "window_button_layout": () => param("buttons"),
     "launch_options": () => ({ welcome: param("welcome") !== null }),
     "read_activity": () => ({ events: state.activity }),
     "clear_activity": () => clearActivity(state),

@@ -2,8 +2,14 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useThemeVars } from "naive-ui";
+import { useWindowButtonsStore } from "@/stores/windowButtons";
 import { PANEL_RADIUS } from "@/utils/naiveTheme";
 import { hostOs } from "@/utils/os";
+import type { WindowButton } from "@/types/WindowButton";
+
+const { side } = defineProps<{
+  side: "left" | "right";
+}>();
 
 const CLOSE_RED = "#c42b1c";
 const CORNER = `${parseInt(PANEL_RADIUS) - 1}px`;
@@ -16,21 +22,25 @@ const GLYPHS = {
 
 const appWindow = getCurrentWindow();
 const themeVars = useThemeVars();
+const windowButtons = useWindowButtonsStore();
 const os = hostOs();
 
 const isMaximized = ref(false);
 
 let stopListening: (() => void) | undefined;
 
-const controls = computed(() => [
-  { key: "minimize", glyph: GLYPHS.minimize, run: () => appWindow.minimize() },
-  {
-    key: isMaximized.value ? "restore" : "maximize",
-    glyph: isMaximized.value ? GLYPHS.restore : GLYPHS.maximize,
-    run: () => appWindow.toggleMaximize(),
-  },
-  { key: "close", glyph: GLYPHS.close, run: () => appWindow.close() },
-]);
+const names = computed(() => windowButtons.buttons[side]);
+
+function glyphName(name: WindowButton) {
+  return name === "maximize" && isMaximized.value ? "restore" : name;
+}
+
+function press(name: WindowButton) {
+  if (name === "minimize") {
+    return appWindow.minimize();
+  }
+  return name === "maximize" ? appWindow.toggleMaximize() : appWindow.close();
+}
 
 async function updateMaximized() {
   isMaximized.value = await appWindow.isMaximized();
@@ -45,18 +55,19 @@ onBeforeUnmount(() => stopListening?.());
 </script>
 
 <template>
-  <!-- macOS dessine lui-même ses trois boutons, au-dessus du menu -->
-  <div v-if="os !== 'macos'" :class="['window-controls', `window-controls--${os}`]">
+  <div
+    v-if="names.length"
+    :class="['window-controls', `window-controls--${os}`, `window-controls--${side}`]">
     <button
-      v-for="control in controls"
-      :key="control.key"
-      :aria-label="$t(`window.${control.key}`)"
-      :class="['window-control', { 'window-control--close': control.key === 'close' }]"
-      :title="$t(`window.${control.key}`)"
+      v-for="name in names"
+      :key="name"
+      :aria-label="$t(`window.${glyphName(name)}`)"
+      :class="['window-control', { 'window-control--close': name === 'close' }]"
+      :title="$t(`window.${glyphName(name)}`)"
       type="button"
-      @click="control.run()">
+      @click="press(name)">
       <svg aria-hidden="true" class="window-control-glyph" viewBox="0 0 11 11">
-        <path :d="control.glyph" />
+        <path :d="GLYPHS[glyphName(name)]" />
       </svg>
     </button>
   </div>
@@ -129,6 +140,22 @@ onBeforeUnmount(() => stopListening?.());
   .window-control-glyph {
     width: 9px;
     height: 9px;
+  }
+}
+
+// Trois boutons tiennent dans la largeur du menu réduit
+.window-controls--left {
+  gap: 6px;
+  padding: 0;
+
+  .window-control {
+    width: 18px;
+    height: 18px;
+  }
+
+  .window-control-glyph {
+    width: 8px;
+    height: 8px;
   }
 }
 

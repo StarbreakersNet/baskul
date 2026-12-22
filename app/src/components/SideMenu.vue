@@ -34,13 +34,14 @@ import HMenu from "@/components/c/hMenu.vue";
 import HTooltip from "@/components/c/hTooltip.vue";
 import BrandName from "@/components/BrandName.vue";
 import MiniDesk from "@/components/MiniDesk.vue";
+import WindowControls from "@/components/WindowControls.vue";
 import logo from "@/assets/logo.svg";
 import { useExternalLink } from "@/composables/useExternalLink";
 import { useSceneColors } from "@/composables/useSceneColors";
 import { useSettingsStore } from "@/stores/settings";
 import { useStatusStore } from "@/stores/status";
 import { useUpdateStore } from "@/stores/update";
-import { hostOs } from "@/utils/os";
+import { useWindowButtonsStore } from "@/stores/windowButtons";
 
 const { collapsed, collapsedWidth } = defineProps<{
   /** Icônes seules */
@@ -49,11 +50,11 @@ const { collapsed, collapsedWidth } = defineProps<{
 }>();
 
 const ICON_SIZE = 20;
-const isMacos = hostOs() === "macos";
 
 const settings = useSettingsStore();
 const statusStore = useStatusStore();
 const update = useUpdateStore();
+const windowButtons = useWindowButtonsStore();
 const route = useRoute();
 const router = useRouter();
 const themeVars = useThemeVars();
@@ -137,8 +138,13 @@ onBeforeUnmount(() => resizeObserver?.disconnect());
 </script>
 
 <template>
-  <div :class="['side-menu', { 'side-menu--collapsed': collapsed, 'side-menu--macos': isMacos }]">
+  <div
+    :class="[
+      'side-menu',
+      { 'side-menu--collapsed': collapsed, 'side-menu--topped': windowButtons.isOnMenu },
+    ]">
     <div class="side-menu-brand" data-tauri-drag-region="deep">
+      <window-controls class="side-menu-controls" side="left" />
       <img alt="" class="side-menu-logo" :src="logo" />
       <transition name="fade">
         <brand-name v-if="!collapsed" />
@@ -217,6 +223,7 @@ onBeforeUnmount(() => resizeObserver?.disconnect());
 
 <style lang="scss" scoped>
 .side-menu {
+  position: relative;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
@@ -307,6 +314,12 @@ onBeforeUnmount(() => resizeObserver?.disconnect());
     padding-inline: 0;
   }
 
+  .side-menu-controls {
+    right: 0;
+    left: 0;
+    justify-content: center;
+  }
+
   .side-menu-about {
     justify-content: center;
     padding: 0;
@@ -324,8 +337,14 @@ onBeforeUnmount(() => resizeObserver?.disconnect());
 }
 
 // Les boutons de la fenêtre sont posés en haut du menu
-.side-menu--macos .side-menu-brand {
+.side-menu--topped .side-menu-brand {
   padding-top: 40px;
+}
+
+.side-menu-controls {
+  position: absolute;
+  top: 11px;
+  left: 11px;
 }
 
 .side-menu-mini-enter-active,

@@ -31,7 +31,6 @@ const CURSOR =
         <stop offset="0" :stop-color="MARK_LIGHT" />
         <stop offset="1" :stop-color="MARK_DEEP" />
       </linearGradient>
-      <!-- Le curseur est plein à gauche du bord, évidé à droite -->
       <mask :id="`${id}-left`" height="64" maskUnits="userSpaceOnUse" width="64" x="0" y="0">
         <path
           d="M29.6 12.5H11.5a9 9 0 0 0-9 9v21a9 9 0 0 0 9 9H29.6v-3.2H11.5a5.8 5.8 0 0 1-5.8-5.8v-21a5.8 5.8 0 0 1 5.8-5.8H29.6Z"

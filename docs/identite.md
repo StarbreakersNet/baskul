@@ -116,8 +116,8 @@ La fenêtre n'a pas de barre de titre : la barre du haut, l'espace au-dessus d'e
 | Système | Boutons | Où |
 |---|---|---|
 | Windows | Réduire, agrandir, fermer, sur toute la hauteur de la barre ; "Fermer" rouge au survol et cliquable jusqu'au coin de la fenêtre | `WindowControls.vue` |
-| Linux | Les trois mêmes, ronds | `WindowControls.vue` |
-| macOS | Ceux du système, posés en haut du menu (76 px de large une fois réduit) | `trafficLightPosition` (`tauri.conf.json`), `.side-menu--macos` |
+| Linux | Ronds. Le bureau décide des boutons, de leur ordre et de leur côté : à droite dans la barre du haut, à gauche en haut du menu | `gtk-decoration-layout` (GNOME, KDE…), lu par `window_button_layout` à l'ouverture et à chaque retour sur la fenêtre ; `stores/windowButtons.ts`, `WindowControls.vue` |
+| macOS | Ceux du système, posés en haut du menu (76 px de large une fois réduit) | `trafficLightPosition` (`tauri.conf.json`), `.side-menu--topped` |
 
 `show_settings` (`app/src-tauri/src/main.rs`) retire les décorations du système, sauf sur macOS.
 

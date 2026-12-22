@@ -32,10 +32,11 @@ import { useMediaQuery } from "@/composables/useMediaQuery";
 import { useSettingsStore } from "@/stores/settings";
 import { useBackgroundTuningStore } from "@/stores/backgroundTuning";
 import { useStatusStore } from "@/stores/status";
+import { useWindowButtonsStore } from "@/stores/windowButtons";
 import { OS_KEY, ROLE_KEY } from "@/utils/injectionKeys";
 import { withAlpha } from "@/utils/color";
 import { PANEL_RADIUS } from "@/utils/naiveTheme";
-import { hostOs, osLabel } from "@/utils/os";
+import { osLabel } from "@/utils/os";
 import type { BaskulConfig } from "@/types/Config";
 import type { HLayoutContentInst } from "@/types/components/c/hLayoutContent";
 
@@ -44,13 +45,16 @@ const { background } = defineProps<{
 }>();
 
 const SIDER_WIDTH = 204;
-// macOS : place pour les boutons de la fenêtre, posés sur le menu
-const SIDER_COLLAPSED_WIDTH = hostOs() === "macos" ? 76 : 64;
+const SIDER_COLLAPSED_WIDTH = 64;
+const SIDER_BUTTONS_WIDTH = 76;
+// Sortie de durée nulle : sinon Vue attendrait la fin des transitions propres aux composants
+const PAGE_DURATION = { enter: 320, leave: 0 };
 
 registerMessageApi(useMessage());
 
 const settings = useSettingsStore();
 const statusStore = useStatusStore();
+const windowButtons = useWindowButtonsStore();
 const route = useRoute();
 const router = useRouter();
 const dialog = useDialog();
@@ -69,6 +73,9 @@ provide(
 );
 
 const isNarrow = useMediaQuery("(max-width: 859px)");
+const collapsedWidth = computed(() =>
+  windowButtons.isOnMenu ? SIDER_BUTTONS_WIDTH : SIDER_COLLAPSED_WIDTH
+);
 const contentRef = useTemplateRef<HLayoutContentInst>("contentRef");
 const statusBadgeRef = useTemplateRef<ComponentPublicInstance>("statusBadgeRef");
 
@@ -125,12 +132,23 @@ async function guardWindowClose() {
   });
 }
 
+// Le réglage du bureau se change hors de la fenêtre : relu quand on y revient
+async function followWindowButtons() {
+  await windowButtons.refresh();
+  await getCurrentWindow().onFocusChanged(({ payload: isFocused }) => {
+    if (isFocused) {
+      void windowButtons.refresh();
+    }
+  });
+}
+
 watch(
   () => route.name,
   () => contentRef.value?.scrollToTop()
 );
 
 onMounted(async () => {
+  void followWindowButtons();
   await statusStore.init();
   if (settings.welcome) {
     await router.replace({ name: "settings-machine" });
@@ -152,12 +170,12 @@ onMounted(async () => {
     <h-layout-sider
       class="app-frame app-sider"
       :collapsed="isNarrow"
-      :collapsed-width="SIDER_COLLAPSED_WIDTH"
+      :collapsed-width="collapsedWidth"
       collapse-mode="width"
       :native-scrollbar="false"
       :theme-overrides="{ siderColor: frameColor }"
       :width="SIDER_WIDTH">
-      <side-menu :collapsed="isNarrow" :collapsed-width="SIDER_COLLAPSED_WIDTH" />
+      <side-menu :collapsed="isNarrow" :collapsed-width="collapsedWidth" />
     </h-layout-sider>
 
     <div class="app-main">
@@ -178,7 +196,7 @@ onMounted(async () => {
                 :status="statusStore.status" />
             </div>
           </transition>
-          <window-controls />
+          <window-controls side="right" />
         </div>
       </header>
 
@@ -207,9 +225,8 @@ onMounted(async () => {
               </h-button>
             </h-card>
             <div v-else-if="!isWaitingForDaemon" class="app-view">
-              <!-- Sortie de durée nulle : sinon Vue attendrait la fin des transitions propres aux composants -->
               <router-view v-slot="{ Component }">
-                <transition :duration="{ enter: 320, leave: 0 }" mode="out-in" name="page">
+                <transition :duration="PAGE_DURATION" mode="out-in" name="page">
                   <keep-alive>
                     <component :is="Component" :key="route.matched[0]?.path" />
                   </keep-alive>
