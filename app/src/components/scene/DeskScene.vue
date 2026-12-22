@@ -80,6 +80,7 @@ function choose(machine: DeskMachine) {
             @click="choose(machine)">
             <scene-screen
               class="desk-screen"
+              :data-background-focus="machine.key === active || undefined"
               :is-lit="machine.key === active"
               :is-offline="!machine.isOnline">
               <span v-if="!isCompact" class="desk-label">

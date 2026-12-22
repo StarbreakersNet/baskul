@@ -58,6 +58,7 @@ Toutes les couleurs sont dans le thème Naive UI, `app/src/utils/naiveTheme.ts`.
 | Fond | `#f4f6fb` | `#0d1020` |
 | Cartes, barre latérale | `#ffffff` | `#151a2e` |
 | Texte | `#151a2d` | `rgba(236, 239, 255, 0.94)` |
+| Texte secondaire | `#5f6683` | `rgba(236, 239, 255, 0.62)` |
 
 L'accent est choisi hors des couleurs d'état, pour qu'un élément d'accent ne se lise jamais comme un état : sa teinte (OKLCH) est à plus de 30° de l'erreur (vers 25°), de l'avertissement (60 à 85°) et du succès (vers 150°, aussi le vert de Metrx). La zone libre va d'environ 185° à 355° ; le violet à 285° est à 97° de l'état le plus proche, l'erreur. Sa luminosité donne un contraste d'au moins 4,5 : 4,65 avec le texte blanc des boutons en clair, 6,15 sur les cartes en sombre. Survol et appui : même teinte, un peu plus claire ou plus foncée.
 
@@ -72,7 +73,7 @@ Ce que Naive UI ne dessine pas se calcule depuis le thème (`useThemeVars()`), s
 
 ## Scènes
 
-L'interface dessine ce qu'elle règle, avec les pièces du logo (`components/scene/`) : `SceneStage` (fond quadrillé), `SceneScreen` (écran en contour, plein, hors ligne ou qui se remplit) et `SceneCursor`.
+L'interface dessine ce qu'elle règle, avec les pièces du logo (`components/scene/`) : `SceneStage` (fond quadrillé, sans grille quand la carte est en verre), `SceneScreen` (écran en contour, plein, hors ligne ou qui se remplit) et `SceneCursor`.
 
 | Page | Dessin | Ce qu'il montre |
 |---|---|---|
@@ -103,7 +104,7 @@ Structure de `AppLayout.vue` : un `h-layout` avec la barre latérale (`SideMenu.
 |---|---|---|
 | Barre latérale | Couleur des cartes (`cardColor`) | `siderColor` (`AppLayout.vue`) |
 | Barre du haut | Couleur de la page (`bodyColor`), 52 px de haut | `barColor` (`AppLayout.vue`), `$bar-height` (`variables.scss`) |
-| Fond animé actif | Les deux barres deviennent translucides et floutent ce qui passe dessous ; les cartes restent opaques | `frameOpacity`, `.app-frame` (`AppLayout.vue`) |
+| Fond animé actif | Cartes, barre latérale et barre du haut en verre dépoli : 20 % de transparence, flou de 28 px, fine arête claire en haut des cartes | `glassPanel` (`utils/panelStyle.ts`), fourni par `App.vue` sous `PANEL_KEY` |
 | Rayon des cartes | 16 px | `PANEL_RADIUS` (`naiveTheme.ts`) |
 | Écart | 16 px autour des cartes et aux bords de la barre du haut | `$page-padding` (`variables.scss`) |
 
@@ -121,7 +122,7 @@ La fenêtre n'a pas de barre de titre : la barre du haut et le haut du menu serv
 
 ## Fond animé
 
-Une grille de points derrière les cartes, que du bruit simplex fait grossir et s'allumer par vagues. L'utilisateur choisit le motif dans Réglages → Interface (`ui.background` de `config.toml`) :
+Une grille de points et une nappe de couleur derrière les panneaux de verre, que du bruit simplex fait grossir et s'allumer par vagues. La lueur part de l'écran qui a le clavier et la souris. L'utilisateur choisit le motif dans Réglages → Interface (`ui.background` de `config.toml`) :
 
 | Motif | Valeur | Rendu |
 |---|---|---|
@@ -131,13 +132,15 @@ Une grille de points derrière les cartes, que du bruit simplex fait grossir et 
 | Onde | `ripple` | Toutes les trois secondes, une onde part de la pastille d'état, dans la couleur de la connexion |
 | Aucun | `none` | Pas de fond, panneaux opaques |
 
+- **La lueur suit l'état** : centrée sur l'élément marqué `data-background-focus`, l'écran actif de l'accueil, ou celui de la vignette du menu sur les autres pages ; sinon, la pastille d'état. À une bascule, elle glisse vers le nouvel écran en s'avivant (`utils/backgroundFocus.ts`). Loin d'elle, le motif reste à peine visible. En attente ou en erreur, le fond prend la couleur de l'état.
 - **Jamais de texte directement sur le fond** : tout texte est dans un panneau (menu, barre du haut) ou dans une carte.
-- Code : `AppBackground.vue` (un `<canvas>` derrière `NLayout`), motifs dans `utils/backgroundPatterns.ts`, bruit dans `utils/noise.ts`.
+- Code : `AppBackground.vue` (deux `<canvas>` derrière `NLayout` : la nappe, en basse résolution puis floutée, et les points), motifs dans `utils/backgroundPatterns.ts`, bruit dans `utils/noise.ts`.
 - Couleurs : accent et neutre du thème Naive UI, et les deux voisines de l'accent (teinte tournée de ±`NEIGHBOUR_HUE`, 40°).
 - 25 images par seconde au plus ; cadence réduite si une image coûte trop (grand écran), jusqu'à 8 par seconde. Arrêté quand la fenêtre est cachée, une seule image fixe si le système demande moins de mouvement.
 - Le rendu ne dépend pas de la taille de la fenêtre : grille et motif ancrés au centre de la fenêtre (arrondi au pixel), bruit et taille des points en pixels CSS, onde à vitesse fixe (400 px/s). Agrandir la fenêtre découvre plus de grille de chaque côté, sans rien étirer ; pendant qu'on la redimensionne, le motif suit le centre.
 - La pastille d'état pulse au même rythme que l'onde (`PULSE_SECONDS`).
-- **Valeurs du fond et du cadre** : vitesse 0,7, opacité du cadre 80 %, flou sous le cadre 10 px, pas de la grille 6 px (`DEFAULT_TUNING`, `stores/backgroundTuning.ts`). En développement seulement (`yarn tauri dev`, `yarn dev:mock`), des curseurs d'essai dans Réglages → Interface permettent de les ajuster, gardés dans la fenêtre ; ailleurs, les valeurs par défaut s'appliquent toujours.
+- **Pas d'opacité sur un parent des cartes** : elle couperait leur flou. La transition des pages l'applique donc aux cartes (`main.scss`).
+- **Valeurs du fond et des panneaux** : vitesse 0,7, opacité des panneaux 80 %, flou sous les panneaux 28 px, pas de la grille 6 px (`DEFAULT_TUNING`, `stores/backgroundTuning.ts`). En développement seulement (`yarn tauri dev`, `yarn dev:mock`), des curseurs d'essai dans Réglages → Interface permettent de les ajuster, gardés dans la fenêtre ; ailleurs, les valeurs par défaut s'appliquent toujours.
 
 ## Formes et texte
 

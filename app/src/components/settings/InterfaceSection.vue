@@ -77,16 +77,16 @@ const trayIconOptions = computed<ChoiceOption<UiConfig["tray_icon"]>[]>(() => [
           :help="$t('settings.interface.tuningHelp')"
           :label="$t('settings.interface.tuningOpacity')">
           <h-slider
-            v-model:value="backgroundTuning.tuning.frameOpacity"
+            v-model:value="backgroundTuning.tuning.panelOpacity"
             class="interface-slider"
             :max="1"
-            :min="0.5"
+            :min="0.3"
             :step="0.01"
             :tooltip="false" />
           <h-text class="interface-value mono">
             {{
               $t("settings.interface.valuePercent", {
-                value: Math.round(backgroundTuning.tuning.frameOpacity * 100),
+                value: Math.round(backgroundTuning.tuning.panelOpacity * 100),
               })
             }}
           </h-text>
@@ -95,14 +95,14 @@ const trayIconOptions = computed<ChoiceOption<UiConfig["tray_icon"]>[]>(() => [
           :help="$t('settings.interface.tuningHelp')"
           :label="$t('settings.interface.tuningBlur')">
           <h-slider
-            v-model:value="backgroundTuning.tuning.frameBlur"
+            v-model:value="backgroundTuning.tuning.panelBlur"
             class="interface-slider"
-            :max="24"
+            :max="60"
             :min="0"
             :step="1"
             :tooltip="false" />
           <h-text class="interface-value mono">
-            {{ $t("settings.interface.valuePx", { value: backgroundTuning.tuning.frameBlur }) }}
+            {{ $t("settings.interface.valuePx", { value: backgroundTuning.tuning.panelBlur }) }}
           </h-text>
         </setting-row>
         <setting-row

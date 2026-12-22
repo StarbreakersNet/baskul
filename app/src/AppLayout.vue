@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import {
   computed,
+  inject,
   onMounted,
   provide,
+  ref,
   useTemplateRef,
   watch,
   type ComponentPublicInstance,
@@ -30,12 +32,12 @@ import { useAppShortcuts } from "@/composables/useAppShortcuts";
 import { registerMessageApi } from "@/composables/useAppMessage";
 import { useMediaQuery } from "@/composables/useMediaQuery";
 import { useSettingsStore } from "@/stores/settings";
-import { useBackgroundTuningStore } from "@/stores/backgroundTuning";
 import { useStatusStore } from "@/stores/status";
 import { useWindowButtonsStore } from "@/stores/windowButtons";
-import { OS_KEY, ROLE_KEY } from "@/utils/injectionKeys";
+import { OS_KEY, PANEL_KEY, ROLE_KEY } from "@/utils/injectionKeys";
 import { withAlpha } from "@/utils/color";
 import { osLabel } from "@/utils/os";
+import { SOLID_PANEL } from "@/utils/panelStyle";
 import type { BaskulConfig } from "@/types/Config";
 import type { HLayoutContentInst } from "@/types/components/c/hLayoutContent";
 
@@ -58,7 +60,7 @@ const route = useRoute();
 const router = useRouter();
 const dialog = useDialog();
 const themeVars = useThemeVars();
-const backgroundTuning = useBackgroundTuningStore();
+const panel = inject(PANEL_KEY, ref(SOLID_PANEL));
 const { t } = useI18n();
 useAppShortcuts();
 
@@ -85,26 +87,21 @@ const subtitle = computed(() =>
 );
 // Le menu a la couleur des cartes, la barre du haut celle de la page ; les deux laissent
 // deviner le fond animé
-const frameOpacity = computed(() =>
-  background === "none" ? 1 : backgroundTuning.tuning.frameOpacity
-);
-const siderColor = computed(() => withAlpha(themeVars.value.cardColor, frameOpacity.value));
-const barColor = computed(() => withAlpha(themeVars.value.bodyColor, frameOpacity.value));
-const frameBackdrop = computed(() =>
-  background !== "none" && backgroundTuning.tuning.frameBlur > 0
-    ? `blur(${backgroundTuning.tuning.frameBlur}px)`
-    : "none"
-);
+const siderColor = computed(() => withAlpha(themeVars.value.cardColor, panel.value.opacity));
+const barColor = computed(() => withAlpha(themeVars.value.bodyColor, panel.value.opacity));
 const pulseOrigin = computed(() => statusBadgeRef.value?.$el as HTMLElement | undefined);
+const connectionState = computed(() => (isRestarting.value ? null : statusStore.status?.state));
+const hasTrouble = computed(
+  () => connectionState.value === "waiting" || connectionState.value === "error"
+);
 const pulseColor = computed(() => {
-  const state = isRestarting.value ? null : statusStore.status?.state;
-  if (state === "connected") {
+  if (connectionState.value === "connected") {
     return themeVars.value.successColor;
   }
-  if (state === "waiting") {
+  if (connectionState.value === "waiting") {
     return themeVars.value.warningColor;
   }
-  return state === "error" ? themeVars.value.errorColor : themeVars.value.infoColor;
+  return connectionState.value === "error" ? themeVars.value.errorColor : themeVars.value.infoColor;
 });
 const isWaitingForDaemon = computed(
   () => route.meta.needsDaemon && statusStore.phase !== "ready" && !isRestarting.value
@@ -158,6 +155,7 @@ onMounted(async () => {
 <template>
   <app-background
     v-if="background !== 'none'"
+    :has-trouble="hasTrouble"
     :origin="pulseOrigin"
     :pattern="background"
     :pulse-color="pulseColor" />
@@ -207,7 +205,10 @@ onMounted(async () => {
           ]">
           <update-banner v-if="!isWaitingForDaemon" />
           <transition mode="out-in" name="fade">
-            <h-card v-if="isWaitingForDaemon && !isLoading" class="app-offline">
+            <h-card
+              v-if="isWaitingForDaemon && !isLoading"
+              class="app-offline"
+              data-background-focus>
               <brand-mark class="app-offline-mark" :size="112" />
               <h-text class="app-offline-title" strong>{{ $t("layout.offlineTitle") }}</h-text>
               <h-text depth="2">{{ $t("layout.offlineText") }}</h-text>
@@ -243,8 +244,8 @@ onMounted(async () => {
 $page-padding: variables.$page-padding;
 
 .app-frame {
-  -webkit-backdrop-filter: v-bind(frameBackdrop);
-  backdrop-filter: v-bind(frameBackdrop);
+  -webkit-backdrop-filter: v-bind("panel.backdrop");
+  backdrop-filter: v-bind("panel.backdrop");
 }
 
 .app-main {

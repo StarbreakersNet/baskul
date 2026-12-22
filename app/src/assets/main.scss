@@ -80,18 +80,25 @@ code {
 }
 
 .page-enter-active {
-  transition:
-    opacity 0.22s ease,
-    transform 0.32s cubic-bezier(0.22, 0.9, 0.3, 1);
+  transition: transform 0.32s cubic-bezier(0.22, 0.9, 0.3, 1);
 }
 
 .page-enter-from {
-  opacity: 0;
   transform: translateY(10px);
 }
 
+// Sur la page entière, l'opacité couperait le flou des cartes pendant la transition
+.page-enter-active .h-card {
+  transition: opacity 0.22s ease;
+}
+
+.page-enter-from .h-card {
+  opacity: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .page-enter-active {
+  .page-enter-active,
+  .page-enter-active .h-card {
     transition: none;
   }
 }

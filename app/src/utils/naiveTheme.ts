@@ -58,7 +58,7 @@ const LIGHT: GlobalThemeOverrides["common"] = {
   tableColor: "#ffffff",
   textColor1: "#151a2d",
   textColor2: "#2a3045",
-  textColor3: "#6b7290",
+  textColor3: "#5f6683",
   borderColor: "#e2e6f0",
   dividerColor: "#eceff5",
   tagColor: "#eef0f8",
@@ -82,7 +82,7 @@ const DARK: GlobalThemeOverrides["common"] = {
   tableColor: "#151a2e",
   textColor1: "rgba(236, 239, 255, 0.94)",
   textColor2: "rgba(236, 239, 255, 0.82)",
-  textColor3: "rgba(236, 239, 255, 0.54)",
+  textColor3: "rgba(236, 239, 255, 0.62)",
   borderColor: "rgba(160, 170, 255, 0.16)",
   dividerColor: "rgba(160, 170, 255, 0.09)",
   tagColor: withAlpha(ACCENT_DARK.color, 0.12),
@@ -97,7 +97,7 @@ const DARK: GlobalThemeOverrides["common"] = {
 /** Rayon des cartes, posées sur le fond de la fenêtre */
 export const PANEL_RADIUS = "16px";
 
-// Le fond de la fenêtre apparaît entre les cartes ; la couleur du cadre est posée par AppLayout.vue
+// Le fond de la fenêtre apparaît entre les cartes ; la couleur de la barre latérale est posée par AppLayout.vue
 const COMPONENTS: GlobalThemeOverrides = {
   Layout: {
     color: "transparent",
@@ -142,11 +142,41 @@ function alertColors(common: NonNullable<GlobalThemeOverrides["common"]>) {
   };
 }
 
-export function themeOverrides(isDark: boolean): GlobalThemeOverrides {
+// L'accent seul manque de contraste sur le fond teinté de l'entrée choisie
+function menuColors(isDark: boolean) {
+  const color = isDark ? ACCENT_DARK.hover : ACCENT_LIGHT.pressed;
+  return {
+    itemTextColorActive: color,
+    itemTextColorActiveHover: color,
+    itemIconColorActive: color,
+    itemIconColorActiveHover: color,
+  };
+}
+
+// En clair, les couleurs d'état sont trop pâles sur leur propre teinte
+function tagColors(isDark: boolean, common: NonNullable<GlobalThemeOverrides["common"]>) {
+  return isDark
+    ? {}
+    : {
+        textColorSuccess: common.successColorPressed,
+        textColorWarning: common.warningColorPressed,
+        textColorError: common.errorColorPressed,
+      };
+}
+
+/** `panelOpacity`, de 0 à 1 : en dessous de 1, le fond animé se devine à travers les cartes */
+export function themeOverrides(isDark: boolean, panelOpacity: number): GlobalThemeOverrides {
   const common = { ...COMMON, ...(isDark ? DARK : LIGHT) };
   return {
     ...COMPONENTS,
     Alert: alertColors(common),
+    Card: {
+      ...COMPONENTS.Card,
+      color: withAlpha(common.cardColor ?? "", panelOpacity),
+      borderColor: withAlpha(common.primaryColor ?? "", 0.14),
+    },
+    Menu: { ...COMPONENTS.Menu, ...menuColors(isDark) },
+    Tag: { ...COMPONENTS.Tag, ...tagColors(isDark, common) },
     common,
   };
 }

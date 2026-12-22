@@ -49,7 +49,7 @@ export interface BackgroundPattern {
   dot: (input: DotInput) => Dot;
 }
 
-function smooth(edge0: number, edge1: number, value: number) {
+export function smooth(edge0: number, edge1: number, value: number) {
   const ratio = Math.min(1, Math.max(0, (value - edge0) / (edge1 - edge0)));
   return ratio * ratio * (3 - 2 * ratio);
 }
