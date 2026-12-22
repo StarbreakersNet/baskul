@@ -87,6 +87,8 @@ pub enum PeerEvent {
     UserActive {
         from: PeerId,
     },
+    /// Un programme de `[activity] programs` est au premier plan ici.
+    ProgramActive,
 }
 
 /// Machine où envoyer le clavier et la souris.
@@ -400,6 +402,13 @@ impl PrimaryCore {
     /// Pas cette machine : le jeu qui utilise la manette l'empêche lui-même
     /// de se mettre en veille.
     pub fn gamepad_input<H: Host>(&mut self, host: &mut H) {
+        self.notify_clients(host, None);
+    }
+
+    /// Contrairement à une manette, rien ne dit que ce programme garde lui-même
+    /// cette machine éveillée : elle est tenue pour active, elle aussi.
+    fn program_active<H: Host>(&mut self, host: &mut H) {
+        self.keep_active(host);
         self.notify_clients(host, None);
     }
 
@@ -756,6 +765,7 @@ impl PrimaryCore {
                 self.keep_active(host);
                 self.notify_clients(host, Some(from));
             }
+            PeerEvent::ProgramActive => self.program_active(host),
             PeerEvent::Leave { id, edge, ratio } => {
                 let Some(name) = self.name_of(id).filter(|n| self.active_client() == Some(n.as_str())) else { return };
                 let from = Machine::Client(name.clone());
@@ -1960,6 +1970,23 @@ mod tests {
         // Une fois par intervalle, comme le clavier et la souris.
         core.gamepad_input(&mut host);
         assert_eq!(host.user_active_sent.len(), 2);
+    }
+
+    #[test]
+    fn a_program_counts_as_activity_for_every_machine() {
+        let (mut core, mut host) = setup_two();
+        core.local_active_at = Some(Instant::now() - ACTIVITY_INTERVAL);
+        core.peer_event(&mut host, PeerEvent::ProgramActive);
+        assert_eq!(host.user_active_sent, [ATELIER, SALON]);
+        assert_eq!((host.kept_active, host.woken), (1, 0));
+        core.peer_event(&mut host, PeerEvent::ProgramActive);
+        assert_eq!((host.user_active_sent.len(), host.kept_active), (2, 1));
+        // Sans activité partagée ici, les pilotées sont quand même prévenues.
+        core.opts.mirror_activity = false;
+        core.local_active_at = Some(Instant::now() - ACTIVITY_INTERVAL);
+        core.peer_active_at = Some(Instant::now() - ACTIVITY_INTERVAL);
+        core.peer_event(&mut host, PeerEvent::ProgramActive);
+        assert_eq!((host.user_active_sent.len(), host.kept_active), (4, 1));
     }
 
     #[test]

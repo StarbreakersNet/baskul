@@ -8,6 +8,12 @@ import { useStatusStore } from "@/stores/status";
 
 const programs = defineModel<string[]>({ required: true });
 
+const { show = true } = defineProps<{
+  label: string;
+  help: string;
+  show?: boolean;
+}>();
+
 const statusStore = useStatusStore();
 
 const foreground = computed(() => {
@@ -35,7 +41,7 @@ function addForeground() {
 </script>
 
 <template>
-  <setting-row :help="$t('settings.pause.help')" :label="$t('settings.pause.label')">
+  <setting-row :help="help" :label="label" :show="show">
     <h-flex align="end" :size="8" vertical>
       <h-dynamic-tags v-model:value="programs" />
       <transition name="fade">
@@ -43,9 +49,9 @@ function addForeground() {
           <h-button
             quaternary
             size="tiny"
-            :title="$t('settings.pause.addForegroundHint')"
+            :title="$t('settings.programs.addForegroundHint')"
             @click="addForeground()">
-            {{ $t("settings.pause.addForeground", { name: foreground }) }}
+            {{ $t("settings.programs.addForeground", { name: foreground }) }}
           </h-button>
         </div>
       </transition>

@@ -130,6 +130,12 @@ skip_sensitive = true
 # « actif » dans Teams, Discord, Slack…). Quand vous vous absentez, toutes
 # les machines le voient.
 mirror = true
+# (Machine principale) Programmes qui comptent comme une activité : tant que
+# l'un d'eux est au premier plan, toutes les machines restent actives, même
+# sans clavier ni souris (image d'une console reçue par un boîtier de
+# capture…). Nom de l'exécutable ou de l'app, sans tenir compte des majuscules
+# ni de « .exe ». Exemple : ["Veyra"]
+programs = []
 
 [arrival]
 # Commande facultative qui choisit où le curseur arrive sur cette machine,

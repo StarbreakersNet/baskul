@@ -245,6 +245,8 @@
         "listenHelp": "Address and port the controlled computers connect to. Rarely needs changing.",
         "activity": "Shared activity",
         "activityHelp": "This computer stays active while you are active on another one: no display sleep or screen saver, “active” status in Teams, Discord… When you step away, it notices too. Turn it on on every computer.",
+        "activityPrograms": "Programs that count as activity",
+        "activityProgramsHelp": "While one of them is in the foreground on this computer (a console seen through a capture card…), every computer stays active, even without keyboard or mouse. Executable or app name.",
         "announce": "Announce on the local network",
         "announceHelp": "Automatic discovery (Bonjour): controlled computers find this one without typing an address.",
         "discovery": "Automatic search",
@@ -451,7 +453,9 @@
       "pause": {
         "label": "Programs that pause edges",
         "help": "While one of them is in the foreground on this computer (a game that captures the mouse…), the cursor does not switch computers through screen edges. Executable or app name.",
-        "placeholder": "Add",
+        "placeholder": "Add"
+      },
+      "programs": {
         "addForeground": "Add \"{name}\"",
         "addForegroundHint": "Last program used"
       },

@@ -7,7 +7,7 @@ import HotkeyInput from "@/components/HotkeyInput.vue";
 import LayoutEditor from "@/components/LayoutEditor.vue";
 import LinuxNotice from "@/components/LinuxNotice.vue";
 import NumberInput from "@/components/NumberInput.vue";
-import PausePrograms from "@/components/PausePrograms.vue";
+import ProgramsRow from "@/components/ProgramsRow.vue";
 import PositionPicker from "@/components/PositionPicker.vue";
 import SettingGroup from "@/components/SettingGroup.vue";
 import SettingRow from "@/components/SettingRow.vue";
@@ -72,7 +72,10 @@ const isMissingHotkey = computed(
           :precision="0"
           suffix="px" />
       </setting-row>
-      <pause-programs v-model="config.screen.pause_edges_for" />
+      <programs-row
+        v-model="config.screen.pause_edges_for"
+        :help="$t('settings.pause.help')"
+        :label="$t('settings.pause.label')" />
     </setting-group>
 
     <setting-group :title="$t('settings.switching.hotkeysTitle')">

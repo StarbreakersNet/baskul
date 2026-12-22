@@ -48,7 +48,11 @@ export interface BaskulConfig {
     max_files_mb: number;
     skip_sensitive: boolean;
   };
-  activity: { mirror: boolean };
+  activity: {
+    mirror: boolean;
+    /** Programmes de la principale qui comptent comme une activité au premier plan */
+    programs: string[];
+  };
   arrival: {
     /** Commande qui choisit où le curseur arrive ; vide : dernière position */
     command: string;

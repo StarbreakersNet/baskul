@@ -163,6 +163,8 @@ Si la connexion avec la pilotée en cours tombe, Baskul attend quelques secondes
 
 **Activité partagée.** Tant que vous êtes actif sur une machine, les autres restent actives elles aussi : pas de veille de l'écran ni d'économiseur, et le statut « actif » de Teams, Discord, Slack… est conservé. Une manette utilisée sur la principale compte aussi (Windows : manettes XInput et Steam Controller ; macOS : manettes HID). Quand vous vous absentez, les signaux cessent et chaque machine compte son inactivité comme d'habitude ; à votre retour, les machines en économiseur d'écran se réveillent. Chaque machine décide pour elle-même (réglage « Activité partagée », page Cette machine, activé par défaut).
 
+**Programmes qui comptent comme une activité.** Une console regardée par un boîtier de capture se joue avec sa propre manette : Baskul ne voit aucune activité, et les autres machines finissent par se mettre en veille. Ajoutez le programme qui affiche l'image à « Programmes qui comptent comme une activité » (page Cette machine de la principale) : tant qu'il est au premier plan, la principale est considérée comme active et l'activité partagée garde toutes les machines éveillées. Fermé ou en arrière-plan, l'inactivité reprend normalement. Windows et macOS.
+
 ### Commandes pour d'autres applications
 
 D'autres applications (Keyboard Maestro, Raccourcis, AutoHotkey, scripts…) peuvent dire à Baskul où envoyer le clavier et la souris, depuis n'importe quelle machine :
@@ -304,6 +306,7 @@ Le fichier complet et commenté est dans [`docs/config.exemple.toml`](docs/confi
 | | `max_size_mb`, `max_files_mb` | Tailles maximales (texte et images ; fichiers) |
 | | `skip_sensitive` | Ignorer les mots de passe |
 | `[activity]` | `mirror = true` | Activité partagée |
+| | `programs = ["Veyra"]` (principale) | Programmes qui comptent comme une activité tant qu'ils sont au premier plan |
 | `[arrival]` | `command = ""` | Commande qui choisit où le curseur arrive sur cette machine (vide : à sa dernière position). Voir [Choisir où le curseur arrive](#choisir-où-le-curseur-arrive) |
 | | `hide_bubble = false` | Sans bulle d'arrivée quand cette commande a placé le curseur |
 | `[ui]` | `theme`, `language`, `tray_icon`, `notifications` | Thème et langue de la fenêtre, icône en couleurs ou monochrome, notifications du système quand une machine se connecte ou se déconnecte (désactivées par défaut) |
@@ -492,7 +495,7 @@ src/               couche système (baskul-desktop)
   tray.rs          icône : image, info-bulle, menu et actions, quel que soit le système
   logging.rs       journaux
   history.rs       activité récente gardée dans activity.json
-  programs.rs      programmes au premier plan qui suspendent la bascule par les bords
+  programs.rs      programmes au premier plan qui suspendent les bords ou comptent comme une activité
   profiles.rs      profils de réglages (profiles.json)
   transfer.rs      export et import des réglages (JSON)
   arrival.rs       commande d'arrivée : lancement, variables, lecture de la réponse, essai

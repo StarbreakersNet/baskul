@@ -5,7 +5,7 @@ import HSwitch from "@/components/c/hSwitch.vue";
 import ChoiceGroup from "@/components/ChoiceGroup.vue";
 import LinuxNotice from "@/components/LinuxNotice.vue";
 import NumberInput from "@/components/NumberInput.vue";
-import PausePrograms from "@/components/PausePrograms.vue";
+import ProgramsRow from "@/components/ProgramsRow.vue";
 import SettingGroup from "@/components/SettingGroup.vue";
 import SettingRow from "@/components/SettingRow.vue";
 import MousePicture from "@/components/settings/MousePicture.vue";
@@ -102,7 +102,10 @@ const sideButtonOptions = computed<ChoiceOption<BaskulConfig["buttons"]["side_bu
         os="macos">
         <choice-group v-model="config.buttons.side_buttons" :options="sideButtonOptions" />
       </setting-row>
-      <pause-programs v-model="config.screen.pause_edges_for" />
+      <programs-row
+        v-model="config.screen.pause_edges_for"
+        :help="$t('settings.pause.help')"
+        :label="$t('settings.pause.label')" />
     </setting-group>
   </div>
 </template>

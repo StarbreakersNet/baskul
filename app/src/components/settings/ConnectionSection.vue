@@ -9,6 +9,7 @@ import HSelect from "@/components/c/hSelect.vue";
 import HSwitch from "@/components/c/hSwitch.vue";
 import HTag from "@/components/c/hTag.vue";
 import HText from "@/components/c/hText.vue";
+import ProgramsRow from "@/components/ProgramsRow.vue";
 import SettingGroup from "@/components/SettingGroup.vue";
 import SettingRow from "@/components/SettingRow.vue";
 import LinkPicture from "@/components/settings/LinkPicture.vue";
@@ -215,6 +216,11 @@ onBeforeUnmount(stopRefreshing);
       :label="$t('settings.connection.activity')">
       <h-switch v-model:value="config.activity.mirror" />
     </setting-row>
+    <programs-row
+      v-model="config.activity.programs"
+      :help="$t('settings.connection.activityProgramsHelp')"
+      :label="$t('settings.connection.activityPrograms')"
+      :show="isPrimary" />
   </setting-group>
 </template>
 

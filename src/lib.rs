@@ -301,7 +301,7 @@ pub fn start(prepared: Prepared) {
     } else if args.settings {
         platform::open_settings(&path, false);
     }
-    programs::start(settings.pause_edges_for.clone());
+    programs::start(&settings);
     profiles::refresh_menu(&path);
     update_all::start(settings.role);
     platform::start(*settings, path, args);

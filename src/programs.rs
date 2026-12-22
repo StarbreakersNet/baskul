@@ -1,7 +1,10 @@
-//! Programmes qui suspendent la bascule par les bords tant qu'ils sont au
-//! premier plan (`[screen] pause_edges_for`) : jeux qui capturent la souris…
+//! Programmes surveillés au premier plan : ceux qui suspendent la bascule par
+//! les bords (`[screen] pause_edges_for`, jeux qui capturent la souris…) et, sur
+//! la principale, ceux qui comptent comme une activité (`[activity] programs`).
 
-use crate::{platform, status};
+use crate::config::Settings;
+use crate::protocol::Role;
+use crate::{platform, services, status};
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -15,28 +18,51 @@ pub fn last_foreground() -> Option<String> {
     LAST_FOREGROUND.lock().unwrap_or_else(|e| e.into_inner()).clone()
 }
 
-pub fn start(list: Vec<String>) {
+pub fn start(settings: &Settings) {
+    let pausing = settings.pause_edges_for.clone();
+    let keeping_active = match settings.role {
+        Role::Primary => settings.activity_programs.clone(),
+        Role::Secondary => Vec::new(),
+    };
     let spawned = std::thread::Builder::new().name("baskul-programs".into()).spawn(move || {
         let mut paused_by: Option<String> = None;
+        let mut active_with: Option<String> = None;
         loop {
             let names = platform::foreground_programs();
             if let Some(first) = names.first() {
                 *LAST_FOREGROUND.lock().unwrap_or_else(|e| e.into_inner()) = Some(first.clone());
             }
-            let hit = matching(&list, &names);
-            if hit != paused_by {
-                match &hit {
-                    Some(program) => log::info!("bascule par les bords suspendue : {program} au premier plan"),
-                    None => log::info!("bascule par les bords rétablie"),
-                }
-                status::set_edges_paused_by(hit.clone());
-                paused_by = hit;
-            }
+            update_pause(&mut paused_by, matching(&pausing, &names));
+            update_activity(&mut active_with, matching(&keeping_active, &names));
             std::thread::sleep(POLL);
         }
     });
     if let Err(e) = spawned {
         log::warn!("surveillance des programmes au premier plan impossible : {e}");
+    }
+}
+
+fn update_pause(paused_by: &mut Option<String>, hit: Option<String>) {
+    if hit != *paused_by {
+        match &hit {
+            Some(program) => log::info!("bascule par les bords suspendue : {program} au premier plan"),
+            None => log::info!("bascule par les bords rétablie"),
+        }
+        status::set_edges_paused_by(hit.clone());
+        *paused_by = hit;
+    }
+}
+
+fn update_activity(active_with: &mut Option<String>, hit: Option<String>) {
+    if hit != *active_with {
+        match &hit {
+            Some(program) => log::info!("machines gardées actives : {program} au premier plan"),
+            None => log::info!("machines plus gardées actives par un programme"),
+        }
+        *active_with = hit;
+    }
+    if active_with.is_some() {
+        services::program_active();
     }
 }
 

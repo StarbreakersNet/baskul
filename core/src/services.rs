@@ -55,6 +55,17 @@ pub fn switcher() -> Option<Switcher> {
     SWITCHER.lock().unwrap_or_else(|e| e.into_inner()).clone()
 }
 
+type Signal = Box<dyn Fn() + Send + Sync>;
+static PROGRAM_ACTIVE: Mutex<Option<Signal>> = Mutex::new(None);
+
+/// Un programme de `[activity] programs` est au premier plan : à répéter tant
+/// qu'il y reste. Sans effet sur une pilotée.
+pub fn program_active() {
+    if let Some(signal) = &*PROGRAM_ACTIVE.lock().unwrap_or_else(|e| e.into_inner()) {
+        signal();
+    }
+}
+
 /// Bascules demandées par cette pilotée, en attente de réponse.
 #[derive(Default)]
 struct PendingSwitches {
@@ -246,6 +257,7 @@ pub fn start_primary(
     let wake = Arc::new(wake);
     let (switch_tx, switch_wake) = (tx.clone(), wake.clone());
     let (arrival_tx, arrival_wake) = (tx.clone(), wake.clone());
+    let (program_tx, program_wake) = (tx.clone(), wake.clone());
     let name = settings.name.clone();
     let link_cell: Arc<OnceLock<LinkHandle>> = Arc::new(OnceLock::new());
     let link_for_cb = link_cell.clone();
@@ -292,6 +304,10 @@ pub fn start_primary(
         switch_wake();
         Ok(())
     });
+    *PROGRAM_ACTIVE.lock().unwrap_or_else(|e| e.into_inner()) = Some(Box::new(move || {
+        let _ = program_tx.send(PeerEvent::ProgramActive);
+        program_wake();
+    }));
     services.arrival = locate.map(|locate| {
         Runner::new(locate, move |ticket, at| {
             let _ = arrival_tx.send(PeerEvent::Located { ticket, at });
