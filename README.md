@@ -227,7 +227,9 @@ echo "0.01,$BASKUL_FROM_Y"
 - **Machine quittée en 0.10.0 ou avant** : le curseur arrive à sa dernière position, sans la commande, si la principale a cette version ; si c'est la pilotée quittée, sa position est vide.
 - **Sur la principale**, le curseur réapparaît aussitôt à sa dernière position, puis saute au point répondu. **Sur une pilotée**, il n'apparaît qu'une fois placé. Sous Windows, un curseur caché par une application (jeu en vue souris) reste en place au retour sur la principale.
 
-La commande a les mêmes droits que vous. Elle ne se règle que sur cette machine : ni une autre machine, ni `baskul switch`, ni un fichier de réglages importé ne peuvent la changer.
+**Sans bulle.** Quand la commande a placé le curseur, vous savez déjà où il est : « Sans bulle quand la commande place le curseur », sous la commande, supprime alors la bulle d'arrivée (désactivé par défaut). Elle s'affiche encore quand le curseur reprend sa dernière position, et quand on arrive par un bord ou avec `--at`. Si « Bulle d'arrivée » est désactivée, il n'y a jamais de bulle.
+
+La commande a les mêmes droits que vous. Ces deux réglages ne se changent que sur cette machine : ni une autre machine, ni `baskul switch`, ni un fichier de réglages importé ne peuvent les modifier.
 
 ### Correspondance des touches (position physique)
 
@@ -303,6 +305,7 @@ Le fichier complet et commenté est dans [`docs/config.exemple.toml`](docs/confi
 | | `skip_sensitive` | Ignorer les mots de passe |
 | `[activity]` | `mirror = true` | Activité partagée |
 | `[arrival]` | `command = ""` | Commande qui choisit où le curseur arrive sur cette machine (vide : à sa dernière position). Voir [Choisir où le curseur arrive](#choisir-où-le-curseur-arrive) |
+| | `hide_bubble = false` | Sans bulle d'arrivée quand cette commande a placé le curseur |
 | `[ui]` | `theme`, `language`, `tray_icon`, `notifications` | Thème et langue de la fenêtre, icône en couleurs ou monochrome, notifications du système quand une machine se connecte ou se déconnecte (désactivées par défaut) |
 | | `arrival_bubble = true` | Bulle d'arrivée |
 | `[updates]` | `check = true` | Recherche et téléchargement automatiques des mises à jour |

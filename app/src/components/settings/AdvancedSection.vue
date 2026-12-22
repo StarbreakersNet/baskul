@@ -102,7 +102,9 @@ const commands = computed(() => {
       <h-text v-if="info?.exe" class="mono break-all help-text advanced-path" depth="3" tag="div">
         {{ info.exe }}
       </h-text>
-      <arrival-command v-model="config.arrival.command" />
+      <arrival-command
+        v-model:command="config.arrival.command"
+        v-model:hide-bubble="config.arrival.hide_bubble" />
     </setting-group>
   </div>
 </template>

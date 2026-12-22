@@ -112,7 +112,7 @@ function defaultConfig(role: Role): BaskulConfig {
       skip_sensitive: true,
     },
     activity: { mirror: true },
-    arrival: { command: "" },
+    arrival: { command: "", hide_bubble: false },
     hotkeys: {
       switch_to_secondary: "Shift+F12",
       return_to_primary: "Shift+F11",

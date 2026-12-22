@@ -4,13 +4,15 @@ import { useI18n } from "vue-i18n";
 import HButton from "@/components/c/hButton.vue";
 import HFlex from "@/components/c/hFlex.vue";
 import HInput from "@/components/c/hInput.vue";
+import HSwitch from "@/components/c/hSwitch.vue";
 import HText from "@/components/c/hText.vue";
 import ExpandTransition from "@/components/ExpandTransition.vue";
 import SettingRow from "@/components/SettingRow.vue";
 import { useArrivalStore } from "@/stores/arrival";
 import type { ArrivalTest } from "@/types/Arrival";
 
-const command = defineModel<string>({ required: true });
+const command = defineModel<string>("command", { required: true });
+const hideBubble = defineModel<boolean>("hideBubble", { required: true });
 
 const arrivalStore = useArrivalStore();
 const { t, locale } = useI18n();
@@ -83,6 +85,12 @@ watch(command, () => {
         </div>
       </expand-transition>
     </div>
+  </setting-row>
+  <setting-row
+    :help="$t('settings.arrival.hideBubbleHelp')"
+    :label="$t('settings.arrival.hideBubble')"
+    :show="!isEmpty">
+    <h-switch v-model:value="hideBubble" />
   </setting-row>
 </template>
 
