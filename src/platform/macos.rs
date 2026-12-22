@@ -1109,6 +1109,7 @@ impl Emulator for MacEmulator {
     }
 
     fn show_cursor(&mut self) {
+        set_waking_from(None);
         on_main_thread(show_left_cursor);
     }
 
@@ -1126,7 +1127,7 @@ impl Emulator for MacEmulator {
     }
 
     fn cursor(&mut self) -> Option<Point> {
-        current_cursor()
+        waking_from().or_else(current_cursor)
     }
 
     fn keep_active(&mut self) {
@@ -1134,6 +1135,9 @@ impl Emulator for MacEmulator {
     }
 
     fn wake(&mut self) {
+        if is_screen_covered() {
+            on_main_thread(hide_left_cursor);
+        }
         wake();
     }
 }
@@ -1146,18 +1150,26 @@ impl Emulator for MacEmulator {
 /// (ni veille ni économiseur), et les apps qui mesurent le temps écoulé
 /// depuis le dernier événement (Teams, Discord, Slack…) le voient présent.
 fn keep_active() {
+    declare_user_activity();
+    // Pas pendant un clic fait sur le Mac lui-même.
+    if !mouse_button_down() {
+        post_null_move();
+    }
+}
+
+fn declare_user_activity() {
     let name = cf_string(c"Baskul");
     let mut id = 0u32;
-    // SAFETY: chaîne CF valide, libérée ensuite ; événement créé, envoyé
-    // puis libéré.
+    // SAFETY: chaîne CF valide, libérée ensuite.
     unsafe {
         IOPMAssertionDeclareUserActivity(name, 0, &mut id);
         CFRelease(name);
-        // Événement neutre : déplacement nul du curseur (pas pendant un clic
-        // fait sur le Mac lui-même).
-        if mouse_button_down() {
-            return;
-        }
+    }
+}
+
+fn post_null_move() {
+    // SAFETY: événement créé, envoyé puis libéré.
+    unsafe {
         let here = CGEventCreate(null_mut());
         if here.is_null() {
             return;
@@ -1176,8 +1188,17 @@ fn keep_active() {
     }
 }
 
-/// Un réveil déplace le curseur : ce n'est pas la souris de cette machine.
-static WAKING: AtomicBool = AtomicBool::new(false);
+/// Position du curseur avant le réveil en cours : tant qu'il dure, ce n'est
+/// pas la souris de cette machine qui déplace le curseur.
+static WAKING_FROM: Mutex<Option<Point>> = Mutex::new(None);
+
+fn waking_from() -> Option<Point> {
+    *WAKING_FROM.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn set_waking_from(from: Option<Point>) {
+    *WAKING_FROM.lock().unwrap_or_else(|e| e.into_inner()) = from;
+}
 
 static SCREEN_SAVER_ON: AtomicBool = AtomicBool::new(false);
 
@@ -1185,46 +1206,63 @@ static SCREEN_SAVER_ON: AtomicBool = AtomicBool::new(false);
 /// bougeait la souris de cette machine. Sans économiseur ni verrouillage, le
 /// curseur ne bouge pas : il survolerait les fenêtres de l'utilisateur.
 fn wake() {
-    keep_active();
-    if !is_screen_covered() || mouse_button_down() {
+    if !is_screen_covered() {
+        keep_active();
+        return;
+    }
+    declare_user_activity();
+    if mouse_button_down() || waking_from().is_some() {
         return;
     }
     let Some(from) = current_cursor() else { return };
-    if WAKING.swap(true, Ordering::AcqRel) {
-        return;
-    }
     log::info!("réveil de l'écran");
-    let path = wake_path(from, displays().nearest_display(from));
+    set_waking_from(Some(from));
+    let path = wake_path(from, &displays());
     let spawned = std::thread::Builder::new().name("baskul-wake".into()).spawn(move || {
         follow_wake_path(from, &path);
-        WAKING.store(false, Ordering::Release);
+        set_waking_from(None);
     });
     if spawned.is_err() {
-        WAKING.store(false, Ordering::Release);
+        set_waking_from(None);
     }
 }
 
-/// S'arrête dès que le curseur est ailleurs : l'utilisateur est revenu.
+/// Le curseur attend au bas de l'écran que les fenêtres reparaissent : l'écran
+/// de verrouillage peut l'afficher même quand Baskul le masque.
 fn follow_wake_path(from: Point, path: &[Point]) {
     const PAUSE: Duration = Duration::from_millis(16);
+    // Le masquage, demandé au thread principal, passe avant.
+    std::thread::sleep(PAUSE);
     let mut last = from;
-    for next in path {
-        let is_on_path = current_cursor().is_some_and(|p| p == from || path.contains(&p));
-        if !is_on_path || mouse_button_down() {
+    for to in path {
+        if !is_wake_going_on(from, path) {
             return;
         }
-        let is_covered = is_screen_covered();
-        let to = if is_covered { *next } else { from };
-        post_wake_move(to, to.x - last.x);
-        note_injected();
-        last = to;
-        std::thread::sleep(PAUSE);
-        if !is_covered {
+        if !is_screen_covered() {
             break;
         }
+        post_wake_move(last, *to);
+        note_injected();
+        last = *to;
+        std::thread::sleep(PAUSE);
     }
+    while is_screen_covered() {
+        std::thread::sleep(HiddenCursor::POLL);
+        if !is_wake_going_on(from, path) {
+            return;
+        }
+    }
+    post_wake_move(last, from);
+    note_injected();
     // Le dernier déplacement n'est pas toujours appliqué aussitôt.
     std::thread::sleep(PAUSE * 3);
+}
+
+/// Non si l'utilisateur est revenu : curseur ailleurs, bouton enfoncé, ou
+/// clavier et souris arrivés sur cette machine.
+fn is_wake_going_on(from: Point, path: &[Point]) -> bool {
+    let is_on_path = current_cursor().is_some_and(|p| p == from || path.contains(&p));
+    is_on_path && !mouse_button_down() && waking_from().is_some()
 }
 
 /// L'économiseur ou l'écran verrouillé cache les fenêtres.
@@ -1269,14 +1307,15 @@ fn watch_screen_saver(controller: &Controller) {
 
 /// Déplacement du curseur marqué : la capture de la machine principale le
 /// laisse passer sans le compter ni l'envoyer à une pilotée.
-fn post_wake_move(to: Point, dx: i32) {
+fn post_wake_move(from: Point, to: Point) {
     let pos = CGPoint { x: f64::from(to.x), y: f64::from(to.y) };
     // SAFETY: événement créé, envoyé puis libéré, comme sa source.
     unsafe {
         let source = CGEventSourceCreate(SOURCE_HID_STATE);
         let ev = CGEventCreateMouseEvent(source, EV_MOUSE_MOVED, pos, 0);
         if !ev.is_null() {
-            CGEventSetIntegerValueField(ev, F_DELTA_X, i64::from(dx));
+            CGEventSetIntegerValueField(ev, F_DELTA_X, i64::from(to.x - from.x));
+            CGEventSetIntegerValueField(ev, F_DELTA_Y, i64::from(to.y - from.y));
             CGEventSetIntegerValueField(ev, F_USER_DATA, BASKUL_EVENT);
             CGEventPost(TAP_HID, ev);
             CFRelease(ev);
@@ -2237,7 +2276,7 @@ fn show_left_cursor(_mtm: MainThreadMarker) {
 }
 
 fn left_cursor_tick(mtm: MainThreadMarker) {
-    if WAKING.load(Ordering::Acquire) {
+    if waking_from().is_some() {
         return;
     }
     let has_moved = current_cursor().is_some_and(|p| LEFT_CURSOR.with(|c| c.borrow_mut().has_moved(p)));

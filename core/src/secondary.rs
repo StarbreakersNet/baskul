@@ -66,13 +66,20 @@ pub const WAKE_NUDGE: i32 = 3;
 
 /// Aller-retour du curseur, par petits pas, comme une main qui bouge la
 /// souris : l'économiseur de macOS ne se fermerait qu'au-delà de 200 pixels
-/// (seuil observé, non documenté). Il va vers le milieu de l'écran, loin des
-/// coins actifs.
-pub fn wake_path(from: Point, display: Rect) -> Vec<Point> {
+/// (seuil observé, non documenté). Il longe le bas de l'écran, où seule la
+/// pointe du curseur dépasse, loin des coins actifs.
+pub fn wake_path(from: Point, layout: &Layout) -> Vec<Point> {
     const STEPS: i32 = 12;
     const STEP: i32 = 20;
-    let step = if from.x < display.center().x { STEP } else { -STEP };
-    (1..=STEPS).chain((0..STEPS).rev()).map(|i| Point::new(from.x + i * step, from.y)).collect()
+    const CORNER: i32 = 50;
+    let display = layout.nearest_display(from);
+    let x = from.x.max(display.left + CORNER).min(display.right - CORNER);
+    let step = if x < display.center().x { STEP } else { -STEP };
+    let xs: Vec<i32> = (0..=STEPS).chain((0..STEPS).rev()).map(|i| x + i * step).collect();
+    // Le curseur dépasserait sur un écran placé en dessous.
+    let has_display_below = xs.iter().any(|x| layout.display_at(Point::new(*x, display.bottom)).is_some());
+    let y = if has_display_below { from.y } else { display.bottom - 1 };
+    xs.into_iter().map(|x| Point::new(x, y)).collect()
 }
 
 /// Curseur masqué quand le clavier et la souris quittent cette machine. La
@@ -439,16 +446,23 @@ mod tests {
     }
 
     #[test]
-    fn wake_path_returns_to_its_start() {
+    fn wake_path_follows_the_bottom_of_the_screen() {
         let display = Rect::new(-1000, 0, 0, 800);
+        let layout = Layout::new(vec![display, Rect::new(0, 0, 1000, 800)]);
         for from in [Point::new(-1000, 0), Point::new(-1, 799), Point::new(-500, 400)] {
-            let path = wake_path(from, display);
-            assert_eq!(path.last(), Some(&from));
-            assert!(path.iter().all(|p| display.contains(*p)));
-            assert!(path.iter().any(|p| (p.x - from.x).abs() > 200));
-            let previous = std::iter::once(&from).chain(&path);
-            assert!(previous.zip(&path).all(|(a, b)| (a.x - b.x).abs() == 20 && a.y == b.y));
+            let path = wake_path(from, &layout);
+            assert!(path.iter().all(|p| p.y == 799 && p.x >= -950 && p.x <= -50));
+            assert!(path.iter().any(|p| (p.x - path[0].x).abs() > 200));
+            assert_eq!(path.first(), path.last());
+            assert!(path.windows(2).all(|w| (w[0].x - w[1].x).abs() == 20));
         }
+    }
+
+    #[test]
+    fn wake_path_avoids_a_screen_below() {
+        let layout = Layout::new(vec![Rect::new(0, 0, 1000, 800), Rect::new(0, 800, 1000, 1600)]);
+        let path = wake_path(Point::new(300, 400), &layout);
+        assert!(path.iter().all(|p| p.y == 400));
     }
 
     #[test]
