@@ -131,6 +131,16 @@ skip_sensitive = true
 # les machines le voient.
 mirror = true
 
+[arrival]
+# Commande facultative qui choisit où le curseur arrive sur cette machine,
+# quand on y vient par raccourci, par le menu ou par « baskul switch ». Elle
+# reçoit la position que le curseur vient de quitter (variables BASKUL_FROM,
+# BASKUL_FROM_X, BASKUL_FROM_Y et BASKUL_FROM_DISPLAY) et répond "X,Y" ou
+# "X,Y ÉCRAN" en moins de 300 ms. Vide, ou sans réponse : le curseur reprend
+# sa dernière position. Le format complet est dans le README. Exemple :
+#   command = '/usr/local/bin/ou-poser "$BASKUL_FROM" "$BASKUL_FROM_X,$BASKUL_FROM_Y"'
+command = ""
+
 [hotkeys]
 # Format : modificateurs (Ctrl, Shift, Alt, Win / Cmd) puis une touche,
 # séparés par « + ». Exemples : "Shift+F12", "Ctrl+Alt+B". Vide = désactivé.

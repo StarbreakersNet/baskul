@@ -15,6 +15,7 @@
 //! l'état des touches mortes de Windows n'est donc jamais perturbé.
 
 use crate::Args;
+use crate::arrival;
 use crate::config::{MachineCfg, ScrollCfg, Settings, TrayIcon};
 use crate::gamepad::{self, GamepadWatch};
 use crate::geometry::{Layout, Point, Rect};
@@ -28,12 +29,14 @@ use crate::secondary::{Emulator, HiddenCursor, WAKE_NUDGE};
 use crate::services::{self, ClipboardHooks, Services};
 use crate::status;
 use crate::tray::{self, Action, IconStyle};
+use baskul_core::arrival::{Lookup, Runner};
 use crossbeam_channel::Receiver;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::ffi::c_void;
 use std::mem::{size_of, zeroed};
 use std::path::{Path, PathBuf};
+use std::process::{Child, Command};
 use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicPtr, Ordering};
 use std::sync::{Mutex, OnceLock};
@@ -56,6 +59,7 @@ use windows_sys::Win32::System::DataExchange::{
     CloseClipboard, EmptyClipboard, EnumClipboardFormats, GetClipboardData, GetClipboardFormatNameW,
     GetClipboardSequenceNumber, IsClipboardFormatAvailable, OpenClipboard, RegisterClipboardFormatW, SetClipboardData,
 };
+use windows_sys::Win32::System::JobObjects::{AssignProcessToJobObject, CreateJobObjectW, TerminateJobObject};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock};
 use windows_sys::Win32::System::Power::{ES_DISPLAY_REQUIRED, ES_SYSTEM_REQUIRED, SetThreadExecutionState};
@@ -68,8 +72,8 @@ use windows_sys::Win32::System::Threading::{
     ABOVE_NORMAL_PRIORITY_CLASS, AttachThreadInput, GetCurrentProcess, GetCurrentProcessId, GetCurrentThread,
     GetCurrentThreadId, OpenProcess, PROCESS_NAME_WIN32, PROCESS_POWER_THROTTLING_CURRENT_VERSION,
     PROCESS_POWER_THROTTLING_EXECUTION_SPEED, PROCESS_POWER_THROTTLING_STATE, PROCESS_QUERY_LIMITED_INFORMATION,
-    ProcessPowerThrottling, QueryFullProcessImageNameW, SetPriorityClass, SetProcessInformation, SetThreadPriority,
-    THREAD_PRIORITY_HIGHEST,
+    PROCESS_SET_QUOTA, PROCESS_TERMINATE, ProcessPowerThrottling, QueryFullProcessImageNameW, SetPriorityClass,
+    SetProcessInformation, SetThreadPriority, THREAD_PRIORITY_HIGHEST,
 };
 use windows_sys::Win32::UI::HiDpi::{
     DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, GetDpiForMonitor, MDT_EFFECTIVE_DPI, SetProcessDpiAwarenessContext,
@@ -147,6 +151,19 @@ fn post(msg: u32, w: WPARAM, l: LPARAM) {
     }
 }
 
+/// Comme `post`, mais attend que le message soit traité (un court instant :
+/// la boucle de messages peut ne pas encore tourner).
+fn send_now(msg: u32) {
+    const LIMIT_MS: u32 = 100;
+    let h = MAIN_HWND.load(Ordering::Acquire);
+    if !h.is_null() {
+        let mut result = 0;
+        // SAFETY: SendMessageTimeoutW est utilisable depuis n'importe quel
+        // thread ; `result` vit pendant l'appel.
+        unsafe { SendMessageTimeoutW(h, msg, 0, 0, SMTO_NORMAL, LIMIT_MS, &mut result) };
+    }
+}
+
 fn cursor_pos() -> Option<Point> {
     let mut p = POINT { x: 0, y: 0 };
     // SAFETY: pointeur valide vers une structure POINT.
@@ -200,6 +217,16 @@ fn find_display(id: &str) -> Option<Rect> {
     let is_named =
         |gdi: &str| gdi.eq_ignore_ascii_case(id) || device_paths(gdi).iter().any(|path| path.eq_ignore_ascii_case(id));
     named_monitors().into_iter().find(|(gdi, _)| is_named(gdi)).map(|(_, rect)| rect)
+}
+
+pub fn has_display(id: &str) -> bool {
+    find_display(id).is_some()
+}
+
+/// Chemin de l'écran où se trouve `p`, à défaut son nom GDI.
+fn display_id(p: Point) -> Option<String> {
+    let (gdi, _) = named_monitors().into_iter().find(|(_, rect)| rect.contains(p))?;
+    Some(device_paths(&gdi).into_iter().next().unwrap_or(gdi))
 }
 
 fn message_box(text: &str, flags: MESSAGEBOX_STYLE) {
@@ -300,6 +327,59 @@ pub fn foreground_programs() -> Vec<String> {
 
 pub fn open_in_editor(path: &Path) {
     shell_open("notepad.exe", Some(&format!("\"{}\"", path.display())));
+}
+
+/// `cmd` remplace `%VARIABLE%` par son texte avant de lire la ligne : ces
+/// caractères y couperaient ou y ajouteraient une commande.
+pub const SHELL_SPECIAL: &str = "\"%&|<>^";
+
+/// `/D` : sans les commandes AutoRun du registre ; `/S` : seuls les guillemets
+/// ajoutés ici sont retirés, ceux de `command` restent.
+pub fn shell(command: &str) -> Command {
+    let shell = Command::new("cmd.exe");
+    #[cfg(windows)]
+    let shell = {
+        use std::os::windows::process::CommandExt;
+        use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
+        let mut shell = shell;
+        shell.creation_flags(CREATE_NO_WINDOW).raw_arg(format!("/D /S /C \"{command}\""));
+        shell
+    };
+    shell
+}
+
+/// Commande lancée par `shell`, avec les programmes qu'elle a lancés : arrêter
+/// `cmd` seul les laisserait tourner.
+pub struct ProcessTree(HANDLE);
+
+impl ProcessTree {
+    pub fn new(child: &Child) -> ProcessTree {
+        // SAFETY: handles vérifiés ; `child` n'est pas encore attendu, son
+        // numéro désigne donc bien ce programme.
+        unsafe {
+            let job = CreateJobObjectW(null(), null());
+            let process = OpenProcess(PROCESS_SET_QUOTA | PROCESS_TERMINATE, 0, child.id());
+            if !process.is_null() {
+                AssignProcessToJobObject(job, process);
+                CloseHandle(process);
+            }
+            ProcessTree(job)
+        }
+    }
+
+    pub fn kill(&self) {
+        // SAFETY: groupe créé par `new` (un handle nul est refusé sans effet).
+        unsafe { TerminateJobObject(self.0, 1) };
+    }
+}
+
+impl Drop for ProcessTree {
+    fn drop(&mut self) {
+        if !self.0.is_null() {
+            // SAFETY: handle créé par `new`, fermé une seule fois.
+            unsafe { CloseHandle(self.0) };
+        }
+    }
 }
 
 fn clip_sequence() -> Option<u64> {
@@ -586,6 +666,7 @@ struct WinHost {
     layout: Layout,
     layout_dirty: bool,
     link: LinkHandle,
+    arrival: Option<Runner>,
     config_path: PathBuf,
 }
 
@@ -600,6 +681,16 @@ impl Host for WinHost {
 
     fn find_display(&self, id: &str) -> Option<Rect> {
         find_display(id)
+    }
+
+    fn display_id(&self, p: Point) -> Option<String> {
+        display_id(p)
+    }
+
+    fn locate(&mut self, lookup: Lookup) {
+        if let Some(arrival) = &self.arrival {
+            arrival.start(lookup);
+        }
     }
 
     fn move_cursor(&mut self, pos: Point) {
@@ -1227,6 +1318,10 @@ impl Emulator for WinEmulator {
         find_display(id)
     }
 
+    fn display_id(&mut self, p: Point) -> Option<String> {
+        display_id(p)
+    }
+
     fn move_to(&mut self, p: Point, _dx: i32, _dy: i32) {
         move_cursor(p, 0);
     }
@@ -1271,7 +1366,9 @@ impl Emulator for WinEmulator {
     }
 
     fn show_cursor(&mut self) {
-        post(WM_APP_ENTER, 0, 0);
+        // Traité avant de continuer : un clic injecté juste après tomberait
+        // sinon sur la fenêtre qui couvre le curseur.
+        send_now(WM_APP_ENTER);
     }
 
     fn arrived(&mut self) {
@@ -2295,10 +2392,12 @@ pub fn run(settings: Settings, config_path: PathBuf, args: Args) -> ! {
     };
     let _services: Services = match settings.role {
         Role::Primary => {
-            let (services, rx) = services::start_primary(&settings, hooks, || post(WM_APP_NET, 0, 0));
+            let (services, rx) =
+                services::start_primary(&settings, hooks, arrival::locate(&settings), || post(WM_APP_NET, 0, 0));
             let layout = monitors();
             log::info!("écrans : {:?}", layout.displays);
             let opts = PrimaryOptions {
+                name: settings.name.clone(),
                 edge_switching: settings.edge_switching,
                 new_client_side: settings.secondary_position,
                 corner: settings.corner_size,
@@ -2309,6 +2408,7 @@ pub fn run(settings: Settings, config_path: PathBuf, args: Args) -> ! {
                 lock_hotkey: settings.lock_hotkey.clone(),
                 media_keys: settings.media_keys,
                 mirror_activity: settings.mirror_activity,
+                has_arrival_command: settings.arrival_command.is_some(),
             };
             // Le crochet clavier peut relever les raccourcis pour les réglages.
             crate::capture::set_supported(true);
@@ -2319,6 +2419,7 @@ pub fn run(settings: Settings, config_path: PathBuf, args: Args) -> ! {
                         layout,
                         layout_dirty: false,
                         link: services.link.clone(),
+                        arrival: services.arrival.clone(),
                         config_path: config_path.clone(),
                     },
                     peer_rx: rx,
@@ -2338,7 +2439,7 @@ pub fn run(settings: Settings, config_path: PathBuf, args: Args) -> ! {
         }
         Role::Secondary => {
             let emu = WinEmulator { keys_down: HashSet::new(), buttons: [false; 5], scroll: settings.scroll.clone() };
-            services::start_secondary(&settings, hooks, emu, idle_time)
+            services::start_secondary(&settings, hooks, arrival::locate(&settings), emu, idle_time)
         }
     };
 

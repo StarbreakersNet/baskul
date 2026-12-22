@@ -4,6 +4,7 @@
 //! est dessinée par l'app (Tauri), à partir de `crate::tray`.
 
 use crate::Args;
+use crate::arrival;
 use crate::config::Settings;
 use crate::geometry::{Layout, Point, Rect};
 use crate::icon::Style;
@@ -31,6 +32,11 @@ pub fn first_run(path: &Path) {
 /// Pas de détection du programme au premier plan sous Linux.
 pub fn foreground_programs() -> Vec<String> {
     Vec::new()
+}
+
+/// Pas de déplacement du curseur sous Linux : aucun écran à désigner.
+pub fn has_display(_id: &str) -> bool {
+    false
 }
 
 pub fn open_in_editor(path: &Path) {
@@ -122,8 +128,10 @@ pub fn run(settings: Settings, _config_path: PathBuf, args: Args) -> ! {
     crate::api::set_restart_handler(super::request_restart);
     let hooks = ClipboardHooks::NONE;
     let _services = match settings.role {
-        Role::Primary => services::start_primary(&settings, hooks, || {}).0,
-        Role::Secondary => services::start_secondary(&settings, hooks, NullEmulator, || None),
+        Role::Primary => services::start_primary(&settings, hooks, arrival::locate(&settings), || {}).0,
+        Role::Secondary => {
+            services::start_secondary(&settings, hooks, arrival::locate(&settings), NullEmulator, || None)
+        }
     };
     loop {
         if super::take_restart_request() {

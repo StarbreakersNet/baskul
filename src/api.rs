@@ -285,6 +285,10 @@ fn dispatch(method: &str, path: &str, body: &[u8], server: &Server) -> Response 
             Response { restart: can_restart, ..Response::json(200, json!({ "restart": can_restart })) }
         }
         ("POST", "/api/switch") => switch(body),
+        ("POST", "/api/arrival/test") => match arrival_command(body) {
+            Ok(command) => Response::json(200, crate::arrival::test(&command, other_machine())),
+            Err(e) => Response::error(400, &e),
+        },
         // Second lancement de Baskul : la fenêtre de réglages s'ouvre ici.
         ("POST", "/api/show-settings") => {
             crate::platform::open_settings(&server.path, false);
@@ -393,6 +397,7 @@ fn dispatch(method: &str, path: &str, body: &[u8], server: &Server) -> Response 
             | "/api/config"
             | "/api/restart"
             | "/api/switch"
+            | "/api/arrival/test"
             | "/api/show-settings"
             | "/api/network"
             | "/api/open-file"
@@ -435,6 +440,19 @@ fn join_request(body: &[u8]) -> Result<(String, String), String> {
 fn profile_name(body: &[u8]) -> Result<String, String> {
     let v: Value = serde_json::from_slice(body).map_err(|e| format!("données reçues invalides : {e}"))?;
     v["name"].as_str().map(str::to_string).ok_or_else(|| "nom de profil manquant".into())
+}
+
+/// Corps `{"command": "…"}` de l'essai de la commande d'arrivée : celle du
+/// champ, pas encore enregistrée.
+fn arrival_command(body: &[u8]) -> Result<String, String> {
+    let v: Value = serde_json::from_slice(body).map_err(|e| format!("données reçues invalides : {e}"))?;
+    let command = v["command"].as_str().unwrap_or_default().trim();
+    if command.is_empty() { Err("commande manquante".into()) } else { Ok(command.to_string()) }
+}
+
+/// Machine que l'essai de la commande d'arrivée dit avoir quittée.
+fn other_machine() -> String {
+    status::snapshot().peers.into_iter().next().map(|p| p.name).unwrap_or_default()
 }
 
 /// Commande `baskul switch` : `{"to": "here" | nom d'une machine, "at": [x, y],

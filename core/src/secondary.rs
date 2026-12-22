@@ -3,8 +3,9 @@
 //! L'injection réelle des événements est faite par l'`Emulator` de la
 //! plateforme.
 
+use crate::arrival::{Departure, Lookup, Pending};
 use crate::geometry::{Layout, Point, Rect, Step};
-use crate::protocol::{Edge, Message, MouseButton};
+use crate::protocol::{Edge, Message, MouseButton, Spot};
 use crate::status;
 use std::collections::BTreeMap;
 use std::sync::Mutex;
@@ -15,6 +16,10 @@ pub trait Emulator {
     fn layout(&mut self) -> Layout;
     /// Écran désigné par un identifiant propre au système (voir `Spot`).
     fn find_display(&mut self, _id: &str) -> Option<Rect> {
+        None
+    }
+    /// Identifiant de l'écran où se trouve `p`, accepté par `find_display`.
+    fn display_id(&mut self, _p: Point) -> Option<String> {
         None
     }
     /// Déplace le curseur en `p` (`dx`, `dy` : déplacement correspondant).
@@ -131,6 +136,15 @@ pub struct SecondaryCore {
     layout: Layout,
     layout_at: Option<Instant>,
     last_move: Option<Instant>,
+    /// Une commande choisit où le curseur arrive (voir `arrival.rs`).
+    has_arrival_command: bool,
+    /// Machine quittée, annoncée juste avant un `Jump`.
+    departure: Option<Departure>,
+    /// La machine est déjà pilotée, mais son curseur, masqué, attend de savoir
+    /// où se poser.
+    arrival: Option<Pending>,
+    lookup: Option<Lookup>,
+    arrivals: u64,
 }
 
 impl SecondaryCore {
@@ -147,7 +161,22 @@ impl SecondaryCore {
             layout: Layout::default(),
             layout_at: None,
             last_move: None,
+            has_arrival_command: false,
+            departure: None,
+            arrival: None,
+            lookup: None,
+            arrivals: 0,
         }
+    }
+
+    pub fn with_arrival_command(self) -> SecondaryCore {
+        SecondaryCore { has_arrival_command: true, ..self }
+    }
+
+    /// Question à poser à la commande après un `handle` ; sa réponse revient
+    /// par `located`.
+    pub fn take_lookup(&mut self) -> Option<Lookup> {
+        self.lookup.take()
     }
 
     fn resync<E: Emulator>(&mut self, emu: &mut E) {
@@ -185,7 +214,18 @@ impl SecondaryCore {
     /// message à lui renvoyer.
     pub fn handle<E: Emulator>(&mut self, emu: &mut E, msg: Message) -> Option<Message> {
         match msg {
+            Message::Departure { machine, at } => {
+                self.departure = Some(Departure { machine, at });
+                None
+            }
+            Message::LeftAt { at } => {
+                if let Some(arrival) = &self.arrival {
+                    arrival.set_position(at);
+                }
+                None
+            }
             Message::Enter { edge, ratio, exits } => {
+                self.departure = None;
                 self.refresh_layout(emu, true);
                 let p = self.layout.point_on_edge(edge, ratio, 0);
                 log::debug!("le curseur arrive par {edge:?} en {p:?}");
@@ -198,9 +238,14 @@ impl SecondaryCore {
             }
             Message::Jump { exits, landing } => {
                 self.refresh_layout(emu, true);
-                let p = match &landing.at {
-                    Some(spot) => self.layout.locate(spot, |id| emu.find_display(id)),
-                    None => self.resume_point(emu),
+                let departure = self.departure.take().filter(|_| self.has_arrival_command);
+                let p = match (&landing.at, departure) {
+                    (Some(spot), _) => self.layout.locate(spot, |id| emu.find_display(id)),
+                    (None, Some(departure)) => {
+                        self.wait_for_landing(emu, exits, departure, landing.bubble);
+                        return None;
+                    }
+                    (None, None) => self.resume_point(emu),
                 };
                 log::debug!("le curseur arrive par raccourci ou commande en {p:?}");
                 self.activate(emu, p, exits, landing.bubble);
@@ -208,6 +253,10 @@ impl SecondaryCore {
             }
             Message::Motion { dx, dy } => {
                 if !self.active {
+                    return None;
+                }
+                if let Some(arrival) = &mut self.arrival {
+                    arrival.add_motion(dx as f64 * self.speed, dy as f64 * self.speed);
                     return None;
                 }
                 self.refresh_layout(emu, false);
@@ -246,11 +295,13 @@ impl SecondaryCore {
                 }
             }
             Message::Button { button, down } => {
+                self.land(emu, None);
                 self.buttons[button.index()] = down;
                 emu.button(button, down);
                 None
             }
             Message::Wheel { dx, dy } => {
+                self.land(emu, None);
                 emu.wheel(dx, dy);
                 None
             }
@@ -262,6 +313,8 @@ impl SecondaryCore {
             // La machine principale reprend la main (raccourci, menu,
             // verrouillage de session…) : tout est relâché ici.
             Message::ReleaseAll => {
+                let at = self.position(emu);
+                self.arrival = None;
                 self.buttons = [false; 5];
                 emu.release_all();
                 if self.active {
@@ -269,7 +322,7 @@ impl SecondaryCore {
                     emu.hide_cursor();
                     status::set_remote_active(false);
                 }
-                None
+                Some(Message::LeftAt { at })
             }
             _ => None,
         }
@@ -281,23 +334,71 @@ impl SecondaryCore {
         if self.layout.display_at(p).is_some() { p } else { self.layout.nearest_display(p).center() }
     }
 
+    /// Position du curseur, pour la machine où il part.
+    fn position<E: Emulator>(&mut self, emu: &mut E) -> Option<Spot> {
+        self.refresh_layout(emu, false);
+        self.resync(emu);
+        self.layout.spot_at(self.pos, |p| emu.display_id(p))
+    }
+
     fn activate<E: Emulator>(&mut self, emu: &mut E, p: Point, exits: Vec<Edge>, bubble: bool) {
+        self.take_control(emu, exits);
+        self.place(emu, p, bubble);
+    }
+
+    fn take_control<E: Emulator>(&mut self, emu: &mut E, exits: Vec<Edge>) {
         self.exits = exits;
-        self.pos = p;
         self.acc_x = 0.0;
         self.acc_y = 0.0;
         self.active = true;
+        self.arrival = None;
+        emu.entered();
+        status::set_remote_active(true);
+    }
+
+    fn place<E: Emulator>(&mut self, emu: &mut E, p: Point, bubble: bool) {
+        self.pos = p;
         self.last_move = Some(Instant::now());
         emu.show_cursor();
-        emu.entered();
         emu.move_to(p, 0, 0);
         if bubble {
             emu.arrived();
         }
-        status::set_remote_active(true);
+    }
+
+    /// Le clavier agit déjà ici ; le curseur attend la réponse de la commande.
+    fn wait_for_landing<E: Emulator>(&mut self, emu: &mut E, exits: Vec<Edge>, departure: Departure, bubble: bool) {
+        self.take_control(emu, exits);
+        self.pos = self.resume_point(emu);
+        emu.hide_cursor();
+        self.arrivals += 1;
+        let (pending, lookup) = Pending::new(self.arrivals, departure.machine, bubble);
+        if departure.at.is_some() {
+            pending.set_position(departure.at);
+        }
+        self.arrival = Some(pending);
+        self.lookup = Some(lookup);
+    }
+
+    /// Réponse de la commande à la question `ticket` (`None` : aucune).
+    pub fn located<E: Emulator>(&mut self, emu: &mut E, ticket: u64, at: Option<Spot>) {
+        if self.arrival.as_ref().is_some_and(|a| a.is_for(ticket)) {
+            self.land(emu, at);
+        }
+    }
+
+    /// Fin de l'attente : le curseur se pose en `at`, ou à sa dernière position.
+    fn land<E: Emulator>(&mut self, emu: &mut E, at: Option<Spot>) {
+        let Some(arrival) = self.arrival.take() else { return };
+        let answer = at.and_then(|spot| self.layout.locate_exactly(&spot, |id| emu.find_display(id)));
+        log::debug!("le curseur se pose en {answer:?} (sans réponse : {:?})", self.pos);
+        let p = self.layout.moved(answer.unwrap_or(self.pos), arrival.moved);
+        self.place(emu, p, arrival.bubble);
     }
 
     pub fn disconnected<E: Emulator>(&mut self, emu: &mut E) {
+        self.arrival = None;
+        self.departure = None;
         self.active = false;
         self.buttons = [false; 5];
         emu.release_all();
@@ -309,7 +410,7 @@ impl SecondaryCore {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::protocol::{Landing, Spot};
+    use crate::protocol::Landing;
 
     #[derive(Default)]
     struct FakeEmu {
@@ -322,6 +423,26 @@ mod tests {
         hidden: bool,
     }
 
+    const LEFT_DISPLAY: Rect = Rect::new(-1000, 0, 0, 800);
+
+    /// Une machine avec une commande d'arrivée, dont le curseur est en (800, 200),
+    /// rejointe par raccourci depuis "Bureau".
+    fn arriving(at: Option<Spot>) -> (SecondaryCore, FakeEmu) {
+        let mut emu = FakeEmu { cursor: Some(Point::new(800, 200)), ..Default::default() };
+        let mut core = SecondaryCore::new(1.0, BTreeMap::new()).with_arrival_command();
+        core.handle(&mut emu, Message::Departure { machine: "Bureau".into(), at });
+        core.handle(&mut emu, jump(vec![Edge::Left]));
+        (core, emu)
+    }
+
+    fn spot(x: f32, y: f32, display: Option<&str>) -> Spot {
+        Spot { x, y, display: display.map(str::to_string) }
+    }
+
+    fn last_position(emu: &FakeEmu) -> Option<Point> {
+        emu.moves.last().map(|(p, _, _)| *p)
+    }
+
     fn jump(exits: Vec<Edge>) -> Message {
         Message::Jump { exits, landing: Landing::default() }
     }
@@ -329,6 +450,12 @@ mod tests {
     impl Emulator for FakeEmu {
         fn layout(&mut self) -> Layout {
             Layout::new(vec![Rect::new(0, 0, 1440, 900)])
+        }
+        fn find_display(&mut self, id: &str) -> Option<Rect> {
+            (id == "gauche").then_some(LEFT_DISPLAY)
+        }
+        fn display_id(&mut self, _p: Point) -> Option<String> {
+            Some("principal".into())
         }
         fn move_to(&mut self, p: Point, dx: i32, dy: i32) {
             self.moves.push((p, dx, dy));
@@ -515,6 +642,112 @@ mod tests {
         let n = emu.moves.len();
         core.handle(&mut emu, Message::Motion { dx: 5, dy: 5 });
         assert_eq!(emu.moves.len(), n);
+    }
+
+    #[test]
+    fn cursor_lands_where_the_command_answers() {
+        let (mut core, mut emu) = arriving(Some(spot(0.5, 0.5, None)));
+        // Déjà pilotée : le clavier n'attend pas. Le curseur, lui, reste masqué.
+        assert!(core.is_active() && emu.hidden && emu.moves.is_empty());
+        core.handle(&mut emu, Message::Key { code: 0x070004, down: true, repeat: false });
+        assert_eq!(emu.keys.len(), 1);
+        // Les déplacements reçus entre-temps s'ajoutent au point répondu.
+        core.handle(&mut emu, Message::Motion { dx: 6, dy: 0 });
+        core.handle(&mut emu, Message::Motion { dx: 4, dy: -5 });
+        assert!(emu.moves.is_empty());
+        let ticket = core.take_lookup().unwrap().ticket;
+        core.located(&mut emu, ticket, Some(spot(0.5, 0.5, None)));
+        assert_eq!(last_position(&emu), Some(Point::new(730, 445)));
+        assert!(!emu.hidden);
+        assert_eq!(emu.arrivals, 1);
+        core.handle(&mut emu, Message::Motion { dx: 1, dy: 0 });
+        assert_eq!(last_position(&emu), Some(Point::new(731, 445)));
+        // Une seconde réponse ne le déplace plus.
+        core.located(&mut emu, ticket, Some(spot(0.0, 0.0, None)));
+        assert_eq!(last_position(&emu), Some(Point::new(731, 445)));
+    }
+
+    #[test]
+    fn answer_may_name_a_display() {
+        for (display, expected) in [("gauche", Point::new(-500, 400)), ("débranché", Point::new(800, 200))] {
+            let (mut core, mut emu) = arriving(None);
+            let ticket = core.take_lookup().unwrap().ticket;
+            core.layout = Layout::new(vec![Rect::new(0, 0, 1440, 900), LEFT_DISPLAY]);
+            core.located(&mut emu, ticket, Some(spot(0.5, 0.5, Some(display))));
+            assert_eq!(last_position(&emu), Some(expected), "{display}");
+        }
+    }
+
+    #[test]
+    fn without_an_answer_the_cursor_resumes() {
+        let (mut core, mut emu) = arriving(None);
+        let ticket = core.take_lookup().unwrap().ticket;
+        core.located(&mut emu, ticket, None);
+        assert_eq!(last_position(&emu), Some(Point::new(800, 200)));
+        assert!(!emu.hidden);
+    }
+
+    #[test]
+    fn click_or_wheel_ends_the_wait() {
+        let click = Message::Button { button: MouseButton::Left, down: true };
+        for msg in [click, Message::Wheel { dx: 0, dy: 120 }] {
+            let (mut core, mut emu) = arriving(None);
+            let ticket = core.take_lookup().unwrap().ticket;
+            core.handle(&mut emu, Message::Motion { dx: 10, dy: 0 });
+            core.handle(&mut emu, msg);
+            assert_eq!(last_position(&emu), Some(Point::new(810, 200)));
+            core.located(&mut emu, ticket, Some(spot(0.0, 0.0, None)));
+            assert_eq!(last_position(&emu), Some(Point::new(810, 200)));
+        }
+    }
+
+    #[test]
+    fn leaving_during_the_wait_forgets_the_answer() {
+        let (mut core, mut emu) = arriving(None);
+        let ticket = core.take_lookup().unwrap().ticket;
+        core.handle(&mut emu, Message::ReleaseAll);
+        core.located(&mut emu, ticket, Some(spot(0.0, 0.0, None)));
+        assert!(emu.moves.is_empty() && emu.hidden && !core.is_active());
+        // Revenue aussitôt : la première réponse ne vaut pas pour la seconde.
+        core.handle(&mut emu, Message::Departure { machine: "Bureau".into(), at: None });
+        core.handle(&mut emu, jump(vec![]));
+        core.located(&mut emu, ticket, Some(spot(0.0, 0.0, None)));
+        assert!(emu.moves.is_empty());
+        core.disconnected(&mut emu);
+        assert!(!emu.hidden);
+    }
+
+    #[test]
+    fn command_only_runs_on_a_free_arrival() {
+        let departure = || Message::Departure { machine: "Bureau".into(), at: None };
+        let at = Landing { at: Some(spot(0.5, 0.5, None)), bubble: true };
+        let enter = Message::Enter { edge: Edge::Left, ratio: 0.5, exits: vec![] };
+        let mut emu = FakeEmu::default();
+        let mut core = SecondaryCore::new(1.0, BTreeMap::new()).with_arrival_command();
+        // Par un bord, à un point demandé, ou à la reconnexion (sans `Departure`).
+        core.handle(&mut emu, departure());
+        core.handle(&mut emu, enter);
+        core.handle(&mut emu, jump(vec![]));
+        core.handle(&mut emu, departure());
+        core.handle(&mut emu, Message::Jump { exits: vec![], landing: at });
+        assert!(core.take_lookup().is_none());
+        assert_eq!(emu.moves.len(), 3);
+        // Sans commande réglée.
+        let mut core = SecondaryCore::new(1.0, BTreeMap::new());
+        core.handle(&mut emu, departure());
+        core.handle(&mut emu, jump(vec![]));
+        assert!(core.take_lookup().is_none());
+        assert_eq!(emu.moves.len(), 4);
+    }
+
+    #[test]
+    fn left_position_is_sent_back() {
+        let mut emu = FakeEmu::default();
+        let mut core = SecondaryCore::new(1.0, BTreeMap::new());
+        core.handle(&mut emu, Message::Enter { edge: Edge::Left, ratio: 0.5, exits: vec![] });
+        core.handle(&mut emu, Message::Motion { dx: 720, dy: 0 });
+        let at = Some(spot(720.5 / 1440.0, 450.5 / 900.0, Some("principal")));
+        assert_eq!(core.handle(&mut emu, Message::ReleaseAll), Some(Message::LeftAt { at }));
     }
 
     #[test]
