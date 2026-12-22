@@ -25,15 +25,7 @@ const colors = useSceneColors();
     <div class="window-desktop">
       <div class="window-bar">
         <span class="window-tray">
-          <svg
-            aria-hidden="true"
-            :class="['window-tray-icon', `window-tray-icon--${ui.tray_icon}`]"
-            height="16"
-            viewBox="0 0 24 16"
-            width="24">
-            <rect height="12.4" rx="2.6" width="9" x="1.2" y="1.8" />
-            <rect class="window-tray-active" height="12.4" rx="2.6" width="9" x="13.2" y="1.8" />
-          </svg>
+          <span :class="['window-tray-icon', `window-tray-icon--${ui.tray_icon}`]" />
           <h-icon :component="IconWifi" :size="15" />
           <h-icon :component="IconBattery3" :size="17" />
           <span class="window-clock">09:41</span>
@@ -94,23 +86,15 @@ const colors = useSceneColors();
 }
 
 .window-tray-icon {
-  fill: none;
-  stroke: v-bind("colors.ink");
-  stroke-width: 1.6;
-  transition: stroke 0.3s ease;
-}
-
-.window-tray-active {
-  fill: v-bind("colors.ink");
-  transition: fill 0.3s ease;
+  width: 18px;
+  height: 18px;
+  background: v-bind("colors.ink");
+  mask: url("@/assets/logo.svg") center / contain no-repeat;
+  transition: background-color 0.3s ease;
 }
 
 .window-tray-icon--color {
-  stroke: v-bind("colors.accent");
-
-  .window-tray-active {
-    fill: v-bind("colors.accent");
-  }
+  background: v-bind("themeVars.successColor");
 }
 
 .window-toast {

@@ -20,7 +20,7 @@ Un seul cadre pour deux écrans. L'écran de gauche, quitté, est en contour et 
 - Dégradé de la marque : `#b3aeff` vers `#5b36e8` (`MARK_LIGHT` et `MARK_DEEP` dans `naiveTheme.ts`). Icône : `#8674ff` vers `#5532dc`.
 - Nom : "baskul" en minuscules, Space Grotesk SemiBold, converti en tracés : la police n'est pas livrée avec l'application.
 - Marge autour du logo : au moins la hauteur du curseur, soit un tiers de celle de la marque.
-- À ne pas faire : étirer, tourner, changer les couleurs du dégradé, inverser le côté plein, poser la marque en dégradé sur un fond violet (prendre la version blanche).
+- À ne pas faire : étirer, tourner, changer les couleurs du dégradé, inverser le côté plein (sauf l'icône d'état), poser la marque en dégradé sur un fond violet (prendre la version blanche).
 - Les fichiers sont tous produits par un script. Ne plus lancer `yarn tauri icon` : il ferait les petites icônes depuis la grande marque, illisible à 16 px. Police : [Space Grotesk](https://fonts.google.com/specimen/Space+Grotesk) (licence OFL).
 
 ```bash
@@ -28,7 +28,22 @@ pip install fonttools skia-pathops cairosvg pillow
 python3 brand/tools/build.py SpaceGrotesk.ttf .
 ```
 
-Dans la fenêtre, `BrandMark.vue` dessine la même marque avec un curseur qui peut aller et venir (démarrage, À propos, bienvenue) ; `BrandName.vue` affiche le nom dans la couleur du texte.
+### Icône d'état
+
+L'icône de la barre des menus et de la zone de notification est la marque des petites tailles, dessinée par `src/icon.rs`. L'écran plein change de côté avec le clavier et la souris.
+
+| État | En couleur | Monochrome |
+|---|---|---|
+| Clavier et souris sur la principale | Vert, plein à gauche | Plein à gauche |
+| Clavier et souris sur une pilotée | Vert, plein à droite (le logo) | Plein à droite |
+| En attente | Gris | L'écran de droite est estompé |
+| Erreur | Rouge | Tout est estompé et barré |
+
+Si `MARK_SMALL` change dans `brand/tools/marks.py`, les cotes de `src/icon.rs` changent aussi.
+
+### Dans la fenêtre
+
+`BrandMark.vue` dessine la même marque avec un curseur qui peut aller et venir (démarrage, À propos, bienvenue) ; `BrandName.vue` affiche le nom dans la couleur du texte.
 
 ## Couleurs
 
@@ -68,7 +83,7 @@ L'interface dessine ce qu'elle règle, avec les pièces du logo (`components/sce
 | Souris | `MousePicture` | La vitesse et le défilement, aux valeurs réglées |
 | Clavier | `KeyboardPicture` | Les touches multimédia et leur machine, ou les deux touches échangées |
 | Presse-papiers | `ClipboardPicture` | Ce qui passe sur l'autre écran et ce qui reste ; chaque élément se clique |
-| Interface | `WindowPicture` | L'icône, la bulle d'arrivée et la notification |
+| Interface | `WindowPicture` | L'icône d'état, la bulle d'arrivée et la notification |
 | Mise à jour | `MachineUpdates` | Un écran par machine, qui se remplit avec son téléchargement |
 
 - Un dessin montre toujours l'état ou le réglage réel, jamais un exemple figé.
