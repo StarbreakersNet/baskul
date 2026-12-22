@@ -1,5 +1,5 @@
 import type { GlobalThemeOverrides } from "naive-ui";
-import { withAlpha } from "@/utils/color";
+import { mixRgb, parseColor, rgbaString, withAlpha } from "@/utils/color";
 
 // Identité de Baskul : voir docs/identite.md
 
@@ -41,6 +41,10 @@ function family(name: Family, { color, hover, pressed }: Shades): GlobalThemeOve
 const ACCENT_LIGHT: Shades = { color: "#745af4", hover: "#8472ff", pressed: "#6445df" };
 const ACCENT_DARK: Shades = { color: "#968cff", hover: "#a6a1ff", pressed: "#8477f1" };
 
+/** Dégradé du logo (brand/tools/marks.py), pour les scènes */
+export const MARK_LIGHT = "#b3aeff";
+export const MARK_DEEP = "#5b36e8";
+
 const LIGHT: GlobalThemeOverrides["common"] = {
   ...family("primary", ACCENT_LIGHT),
   ...family("info", ACCENT_LIGHT),
@@ -54,7 +58,7 @@ const LIGHT: GlobalThemeOverrides["common"] = {
   tableColor: "#ffffff",
   textColor1: "#151a2d",
   textColor2: "#2a3045",
-  textColor3: "#6b7290",
+  textColor3: "#5f6683",
   borderColor: "#e2e6f0",
   dividerColor: "#eceff5",
   tagColor: "#eef0f8",
@@ -78,7 +82,7 @@ const DARK: GlobalThemeOverrides["common"] = {
   tableColor: "#151a2e",
   textColor1: "rgba(236, 239, 255, 0.94)",
   textColor2: "rgba(236, 239, 255, 0.82)",
-  textColor3: "rgba(236, 239, 255, 0.54)",
+  textColor3: "rgba(236, 239, 255, 0.62)",
   borderColor: "rgba(160, 170, 255, 0.16)",
   dividerColor: "rgba(160, 170, 255, 0.09)",
   tagColor: withAlpha(ACCENT_DARK.color, 0.12),
@@ -90,10 +94,10 @@ const DARK: GlobalThemeOverrides["common"] = {
   scrollbarColorHover: "rgba(160, 170, 255, 0.4)",
 };
 
-/** Rayon des panneaux flottants : cartes et cadre de la fenêtre (AppLayout.vue) */
+/** Rayon des cartes, posées sur le fond de la fenêtre */
 export const PANEL_RADIUS = "16px";
 
-// Le fond de la fenêtre apparaît entre les panneaux ; la couleur du cadre est posée par AppLayout.vue
+// Le fond de la fenêtre apparaît entre les cartes ; la couleur de la barre latérale est posée par AppLayout.vue
 const COMPONENTS: GlobalThemeOverrides = {
   Layout: {
     color: "transparent",
@@ -117,9 +121,62 @@ const COMPONENTS: GlobalThemeOverrides = {
   },
 };
 
-export function themeOverrides(isDark: boolean): GlobalThemeOverrides {
+// Opaques, contrairement à ceux de Naive : le fond animé se verrait à travers le texte
+function alertColors(common: NonNullable<GlobalThemeOverrides["common"]>) {
+  const card = parseColor(common.cardColor ?? "");
+
+  function tint(color = "", ratio: number) {
+    return rgbaString(mixRgb(card, parseColor(color), ratio), 1);
+  }
+
+  return {
+    borderRadius: PANEL_RADIUS,
+    colorInfo: tint(common.infoColor, 0.1),
+    colorSuccess: tint(common.successColor, 0.1),
+    colorWarning: tint(common.warningColor, 0.1),
+    colorError: tint(common.errorColor, 0.1),
+    borderInfo: `1px solid ${tint(common.infoColor, 0.3)}`,
+    borderSuccess: `1px solid ${tint(common.successColor, 0.3)}`,
+    borderWarning: `1px solid ${tint(common.warningColor, 0.3)}`,
+    borderError: `1px solid ${tint(common.errorColor, 0.3)}`,
+  };
+}
+
+// L'accent seul manque de contraste sur le fond teinté de l'entrée choisie
+function menuColors(isDark: boolean) {
+  const color = isDark ? ACCENT_DARK.hover : ACCENT_LIGHT.pressed;
+  return {
+    itemTextColorActive: color,
+    itemTextColorActiveHover: color,
+    itemIconColorActive: color,
+    itemIconColorActiveHover: color,
+  };
+}
+
+// En clair, les couleurs d'état sont trop pâles sur leur propre teinte
+function tagColors(isDark: boolean, common: NonNullable<GlobalThemeOverrides["common"]>) {
+  return isDark
+    ? {}
+    : {
+        textColorSuccess: common.successColorPressed,
+        textColorWarning: common.warningColorPressed,
+        textColorError: common.errorColorPressed,
+      };
+}
+
+/** `panelOpacity`, de 0 à 1 : en dessous de 1, le fond animé se devine à travers les cartes */
+export function themeOverrides(isDark: boolean, panelOpacity: number): GlobalThemeOverrides {
+  const common = { ...COMMON, ...(isDark ? DARK : LIGHT) };
   return {
     ...COMPONENTS,
-    common: { ...COMMON, ...(isDark ? DARK : LIGHT) },
+    Alert: alertColors(common),
+    Card: {
+      ...COMPONENTS.Card,
+      color: withAlpha(common.cardColor ?? "", panelOpacity),
+      borderColor: withAlpha(common.primaryColor ?? "", 0.14),
+    },
+    Menu: { ...COMPONENTS.Menu, ...menuColors(isDark) },
+    Tag: { ...COMPONENTS.Tag, ...tagColors(isDark, common) },
+    common,
   };
 }

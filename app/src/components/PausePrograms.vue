@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { IconDeviceGamepad2 } from "@tabler/icons-vue";
 import HButton from "@/components/c/hButton.vue";
 import HDynamicTags from "@/components/c/hDynamicTags.vue";
 import HFlex from "@/components/c/hFlex.vue";
@@ -36,11 +35,8 @@ function addForeground() {
 </script>
 
 <template>
-  <setting-row
-    :icon="IconDeviceGamepad2"
-    :help="$t('settings.pause.help')"
-    :label="$t('settings.pause.label')">
-    <h-flex class="pause-programs" :size="8" vertical>
+  <setting-row :help="$t('settings.pause.help')" :label="$t('settings.pause.label')">
+    <h-flex align="end" :size="8" vertical>
       <h-dynamic-tags v-model:value="programs" />
       <transition name="fade">
         <div v-if="foreground">
@@ -56,9 +52,3 @@ function addForeground() {
     </h-flex>
   </setting-row>
 </template>
-
-<style lang="scss" scoped>
-.pause-programs {
-  width: 100%;
-}
-</style>

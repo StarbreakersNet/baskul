@@ -3,23 +3,23 @@ import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { getVersion } from "@tauri-apps/api/app";
 import { IconBrandGithub, IconBug, IconExternalLink, IconHistory } from "@tabler/icons-vue";
-import HAvatar from "@/components/c/hAvatar.vue";
 import HButton from "@/components/c/hButton.vue";
 import HCard from "@/components/c/hCard.vue";
 import HCollapse from "@/components/c/hCollapse.vue";
 import HCollapseItem from "@/components/c/hCollapseItem.vue";
-import HDescriptions from "@/components/c/hDescriptions.vue";
-import HDescriptionsItem from "@/components/c/hDescriptionsItem.vue";
 import HFlex from "@/components/c/hFlex.vue";
-import HH2 from "@/components/c/hH2.vue";
 import HIcon from "@/components/c/hIcon.vue";
 import HProgress from "@/components/c/hProgress.vue";
 import HSkeleton from "@/components/c/hSkeleton.vue";
+import HTag from "@/components/c/hTag.vue";
 import HText from "@/components/c/hText.vue";
 import HTime from "@/components/c/hTime.vue";
+import BrandMark from "@/components/BrandMark.vue";
 import BrandName from "@/components/BrandName.vue";
 import ExpandTransition from "@/components/ExpandTransition.vue";
-import logo from "@/assets/logo.svg";
+import InfoRow from "@/components/InfoRow.vue";
+import KeyCaps from "@/components/KeyCaps.vue";
+import SceneStage from "@/components/scene/SceneStage.vue";
 import { useCopy } from "@/composables/useCopy";
 import { useExternalLink } from "@/composables/useExternalLink";
 import { useUpdateInstall } from "@/composables/useUpdateInstall";
@@ -36,6 +36,8 @@ interface UpdateView {
   /** Téléchargement en cours, en pourcentage */
   progress?: number;
 }
+
+const MODIFIER = navigator.platform.toLowerCase().startsWith("mac") ? "⌘" : "Ctrl";
 
 const settings = useSettingsStore();
 const update = useUpdateStore();
@@ -94,77 +96,35 @@ onMounted(async () => {
 
 <template>
   <h-flex :size="16" vertical>
-    <h-card>
-      <h-flex align="center" class="about-header" :size="6" vertical>
-        <h-avatar color="transparent" :size="80" :src="logo" />
-        <h-h2 class="about-name"><brand-name /></h-h2>
-        <h-text depth="3">
-          {{ $t("common.version", { version: settings.info?.version ?? appVersion }) }}
-        </h-text>
+    <h-card content-style="padding: 0">
+      <scene-stage class="about-hero">
+        <brand-mark is-moving :size="132" />
+        <brand-name :height="34" />
         <h-text class="about-tagline">{{ $t("about.tagline") }}</h-text>
-        <h-flex class="about-links" justify="center" :size="8">
-          <h-button secondary size="small" @click="openLink(REPOSITORY_URL)">
-            <template #icon>
-              <h-icon><icon-brand-github /></h-icon>
-            </template>
-            GitHub
-          </h-button>
-          <h-button secondary size="small" @click="openLink(RELEASES_URL)">
-            <template #icon>
-              <h-icon><icon-history /></h-icon>
-            </template>
-            {{ $t("about.releases") }}
-          </h-button>
-          <h-button secondary size="small" @click="reportIssue()">
-            <template #icon>
-              <h-icon><icon-bug /></h-icon>
-            </template>
-            {{ $t("layout.reportIssue") }}
-          </h-button>
-        </h-flex>
+        <h-tag :bordered="false" round type="primary">
+          {{ $t("common.version", { version: settings.info?.version ?? appVersion }) }}
+        </h-tag>
+      </scene-stage>
+      <h-flex class="about-links" justify="center" :size="8">
+        <h-button secondary @click="openLink(REPOSITORY_URL)">
+          <template #icon>
+            <h-icon><icon-brand-github /></h-icon>
+          </template>
+          GitHub
+        </h-button>
+        <h-button secondary @click="openLink(RELEASES_URL)">
+          <template #icon>
+            <h-icon><icon-history /></h-icon>
+          </template>
+          {{ $t("about.releases") }}
+        </h-button>
+        <h-button secondary @click="reportIssue()">
+          <template #icon>
+            <h-icon><icon-bug /></h-icon>
+          </template>
+          {{ $t("layout.reportIssue") }}
+        </h-button>
       </h-flex>
-    </h-card>
-
-    <h-card size="small" :title="$t('about.info')">
-      <h-descriptions
-        bordered
-        :column="1"
-        label-placement="left"
-        label-style="white-space: nowrap"
-        size="small">
-        <h-descriptions-item :label="$t('about.baskul')">
-          {{ settings.info?.version ?? $t("about.notRunning") }}
-        </h-descriptions-item>
-        <h-descriptions-item :label="$t('about.app')">{{ appVersion }}</h-descriptions-item>
-        <h-descriptions-item :label="$t('about.machine')">
-          <transition mode="out-in" name="fade">
-            <span v-if="settings.info">
-              {{ settings.info.hostname }} · {{ osLabel(settings.info.os) }}
-            </span>
-            <h-skeleton v-else text :width="180" />
-          </transition>
-        </h-descriptions-item>
-        <h-descriptions-item :label="$t('about.config')">
-          <transition mode="out-in" name="fade">
-            <h-flex v-if="settings.info" align="center" :size="8">
-              <h-text class="mono break-all">{{ settings.info.path }}</h-text>
-              <h-button size="tiny" @click="settings.openConfigFile()">
-                {{ $t("common.open") }}
-              </h-button>
-            </h-flex>
-            <h-skeleton v-else text :width="320" />
-          </transition>
-        </h-descriptions-item>
-        <h-descriptions-item :label="$t('about.source')">
-          <h-flex align="center" :size="8">
-            <h-text class="mono">{{ REPOSITORY_URL }}</h-text>
-            <h-button size="tiny" @click="copy(REPOSITORY_URL, 'about.addressCopied')">
-              {{ $t("common.copy") }}
-            </h-button>
-          </h-flex>
-        </h-descriptions-item>
-        <h-descriptions-item :label="$t('about.license')">MIT</h-descriptions-item>
-      </h-descriptions>
     </h-card>
 
     <h-card size="small" :title="$t('update.title')">
@@ -218,6 +178,52 @@ onMounted(async () => {
       </expand-transition>
     </h-card>
 
+    <h-card size="small" :title="$t('about.info')">
+      <div>
+        <info-row :label="$t('about.baskul')">
+          {{ settings.info?.version ?? $t("about.notRunning") }}
+        </info-row>
+        <info-row :label="$t('about.app')">{{ appVersion }}</info-row>
+        <info-row :label="$t('about.machine')">
+          <transition mode="out-in" name="fade">
+            <span v-if="settings.info">
+              {{ settings.info.hostname }} · {{ osLabel(settings.info.os) }}
+            </span>
+            <h-skeleton v-else text :width="180" />
+          </transition>
+        </info-row>
+        <info-row :label="$t('about.config')">
+          <transition mode="out-in" name="fade">
+            <h-flex v-if="settings.info" align="center" :size="8">
+              <h-text class="mono break-all">{{ settings.info.path }}</h-text>
+              <h-button size="tiny" @click="settings.openConfigFile()">
+                {{ $t("common.open") }}
+              </h-button>
+            </h-flex>
+            <h-skeleton v-else text :width="320" />
+          </transition>
+        </info-row>
+        <info-row :label="$t('about.source')">
+          <h-flex align="center" :size="8">
+            <h-text class="mono">{{ REPOSITORY_URL }}</h-text>
+            <h-button size="tiny" @click="copy(REPOSITORY_URL, 'about.addressCopied')">
+              {{ $t("common.copy") }}
+            </h-button>
+          </h-flex>
+        </info-row>
+        <info-row :label="$t('about.license')">MIT</info-row>
+      </div>
+    </h-card>
+
+    <h-card size="small" :title="$t('layout.shortcuts')">
+      <info-row :label="$t('layout.shortcutPages')">
+        <key-caps :hotkey="`${MODIFIER}+1…4`" />
+      </info-row>
+      <info-row :label="$t('layout.shortcutSave')">
+        <key-caps :hotkey="`${MODIFIER}+S`" />
+      </info-row>
+    </h-card>
+
     <h-card size="small" :title="$t('about.thanks')">
       <h-text>{{ $t("about.thanksText") }}</h-text>
     </h-card>
@@ -225,20 +231,22 @@ onMounted(async () => {
 </template>
 
 <style lang="scss" scoped>
-.about-header {
-  padding: 8px 0;
-}
-
-.about-name {
-  margin: 8px 0 0;
+.about-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: center;
+  margin: 12px 12px 0;
+  padding: 30px 20px 26px;
 }
 
 .about-tagline {
+  max-width: 440px;
   text-align: center;
 }
 
 .about-links {
-  margin-top: 10px;
+  padding: 14px 16px 16px;
 }
 
 .about-update-text {

@@ -46,6 +46,7 @@ export const daemonClient = {
   installUpdate: () => invoke<UpdateInfo>("update_action", { action: "install" }),
   updateAll: () => invoke<UpdateAllInfo>("update_action", { action: "installAll" }),
   start: () => invoke("start_daemon"),
+  windowButtonLayout: () => invoke<string | null>("window_button_layout"),
   launchOptions: () => invoke<{ welcome: boolean }>("launch_options"),
 };
 

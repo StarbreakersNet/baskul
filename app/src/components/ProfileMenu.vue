@@ -7,6 +7,7 @@ import HButton from "@/components/c/hButton.vue";
 import HDropdown from "@/components/c/hDropdown.vue";
 import HIcon from "@/components/c/hIcon.vue";
 import HInput from "@/components/c/hInput.vue";
+import { useMediaQuery } from "@/composables/useMediaQuery";
 import { useProfilesStore } from "@/stores/profiles";
 import { useSettingsStore } from "@/stores/settings";
 import { useStatusStore } from "@/stores/status";
@@ -20,6 +21,7 @@ const statusStore = useStatusStore();
 const dialog = useDialog();
 const { t } = useI18n();
 
+const isTight = useMediaQuery("(max-width: 899px)");
 const newName = ref("");
 
 const label = computed(() => profiles.active ?? t("profiles.custom"));
@@ -110,13 +112,22 @@ onMounted(profiles.refresh);
 
 <template>
   <h-dropdown :options="options" placement="bottom-end" trigger="click" @select="select($event)">
-    <h-button :loading="profiles.applying.loading" round secondary size="small">
+    <h-button
+      :aria-label="label"
+      :circle="isTight"
+      :loading="profiles.applying.loading"
+      round
+      secondary
+      size="small"
+      :title="isTight ? label : undefined">
       <template #icon>
         <h-icon><icon-stack2 /></h-icon>
       </template>
-      <transition mode="out-in" name="fade">
-        <span :key="label">{{ label }}</span>
-      </transition>
+      <template v-if="!isTight" #default>
+        <transition mode="out-in" name="fade">
+          <span :key="label">{{ label }}</span>
+        </transition>
+      </template>
     </h-button>
   </h-dropdown>
 </template>

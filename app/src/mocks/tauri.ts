@@ -1,6 +1,8 @@
 // Faux Baskul pour `yarn dev:mock` : le front tourne seul dans un navigateur, sans Tauri ni Rust.
 // Chargé par main.ts dans ce mode seulement, jamais dans le build. État choisi dans l'adresse :
-// ?state=connected|waiting|error|offline&role=primary|secondary&welcome&update=ready|outdated|failed
+// ?state=connected|waiting|error|offline&role=primary|secondary&os=windows|macos|linux&welcome
+// &buttons=close,minimize,maximize: (boutons de fenêtre du bureau, sous Linux)
+// &update=ready|outdated|failed
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import type { InvokeArgs } from "@tauri-apps/api/core";
 import en from "@locales/en.json";
@@ -32,15 +34,15 @@ interface MockState {
   updateAllStartedAt: number | null;
 }
 
-const VERSION = "0.8.0";
+const VERSION = "0.10.0";
 const HOSTNAME = "atelier";
 const ADDRESS = "192.168.1.20";
 const PORT = 24800;
 const CAPTURE_MS = 1500;
 const START_MS = 1200;
 const PAIRING_MS = 4000;
-const LOG_LINES = 40;
-const NEW_VERSION = "0.9.0";
+const INSTALL_MS = 4000;
+const NEW_VERSION = "0.11.0";
 const DOWNLOAD_MS = 5000;
 const DOWNLOAD_SIZE = 9_000_000;
 
@@ -56,6 +58,11 @@ function param(name: string) {
 function scenarioFromUrl(): Scenario {
   const value = param("state");
   return value === "waiting" || value === "error" || value === "offline" ? value : "connected";
+}
+
+// Par défaut une principale Windows et une pilotée Mac, le cas le plus courant
+function osFromUrl(role: Role) {
+  return param("os") ?? (role === "primary" ? "windows" : "macos");
 }
 
 function defaultConfig(role: Role): BaskulConfig {
@@ -197,18 +204,33 @@ function machineUpdate(name: string, index: number, elapsed: number): MachineUpd
     : { name, step: "ready" };
 }
 
+/** Une fois tout téléchargé, les machines s'installent l'une après l'autre */
+function installSteps(machines: MachineUpdate[], elapsed: number): MachineUpdate[] {
+  const installing = elapsed - DOWNLOAD_MS * machines.length;
+  const areAllReady = machines.every(machine => machine.step === "ready");
+  return areAllReady && installing > 0
+    ? machines.map(({ name }, index) => ({
+        name,
+        step: installing > INSTALL_MS * (index + 1) ? "updated" : "installing",
+      }))
+    : machines;
+}
+
 function updateAllInfo(state: MockState): UpdateAllInfo {
   const names = connectionOf(state).connected.map(peer => peer.name);
   const isPrimary = state.config.role === "primary" && names.length > 0;
   const outdated = isPrimary && param("update") === "outdated" ? names.slice(0, 1) : [];
   const elapsed = Date.now() - (state.updateAllStartedAt ?? Date.now());
   const machines = state.updateAllStartedAt
-    ? names.map((name, index) => machineUpdate(name, index, elapsed))
+    ? installSteps(
+        names.map((name, index) => machineUpdate(name, index, elapsed)),
+        elapsed
+      )
     : [];
   const failed = machines.find(machine => machine.step === "failed");
   let phase: UpdateAllInfo["phase"] = "idle";
   if (machines.length) {
-    phase = machines.every(machine => machine.step === "ready") ? "installing" : "preparing";
+    phase = machines.some(machine => machine.step === "preparing") ? "preparing" : "installing";
   }
   return {
     available:
@@ -265,7 +287,7 @@ function info(state: MockState): DaemonInfo {
     config: copyAsJson(state.config),
     error: null,
     path: "/home/moi/.config/baskul/config.toml",
-    os: "linux",
+    os: osFromUrl(state.config.role),
     hostname: HOSTNAME,
     address: ADDRESS,
     version: VERSION,
@@ -273,11 +295,27 @@ function info(state: MockState): DaemonInfo {
   };
 }
 
+const LOG_SAMPLE: [string, string][] = [
+  ["INFO ", "[baskul] Baskul 0.10.0 démarre en machine principale"],
+  ["INFO ", "[baskul::net] écoute sur 0.0.0.0:24800, annonce Bonjour active"],
+  ["DEBUG", "[baskul::discovery] service _baskul._tcp publié sur Ethernet (192.168.1.20)"],
+  ["INFO ", "[baskul::net] macbook (macos) connectée depuis 192.168.1.31"],
+  ["DEBUG", "[baskul::clipboard] texte mis en forme envoyé à macbook (1,2 Ko)"],
+  ["INFO ", "[baskul::primary] clavier et souris sur macbook (bord droit)"],
+  ["INFO ", "[baskul::net] pc-salon (windows) connectée depuis 192.168.1.44"],
+  ["WARN ", "[baskul::net] pc-salon : aller-retour de 38 ms, au-delà de 30 ms"],
+  ["INFO ", "[baskul::primary] retour sur cette machine (Shift+F11)"],
+  ["DEBUG", "[baskul::clipboard] image PNG reçue de macbook (412 Ko)"],
+  ["ERROR", "[baskul::net] pc-salon : connexion perdue, nouvelle tentative"],
+  ["INFO ", "[baskul::net] pc-salon : connexion rétablie en 2 s"],
+];
+const LOG_LINES = LOG_SAMPLE.concat(...Array.from({ length: 6 }, () => LOG_SAMPLE.slice(4)));
+const LOG_END = Date.now();
+
 function logTail(): LogTail {
-  const levels = ["INFO ", "INFO ", "DEBUG", "INFO ", "WARN ", "INFO ", "ERROR", "INFO "];
-  const text = Array.from({ length: LOG_LINES }, (_, index) => {
-    const time = new Date(Date.now() - (LOG_LINES - index) * 7000).toISOString().replace("T", " ");
-    return `${time.slice(0, 23)} ${levels[index % levels.length]} [baskul] ligne de démonstration ${index + 1}`;
+  const text = LOG_LINES.map(([level, line], index) => {
+    const time = new Date(LOG_END - (LOG_LINES.length - index) * 47_000);
+    return `${time.toISOString().replace("T", " ").slice(0, 23)} ${level} ${line}`;
   }).join("\n");
   return { path: "/home/moi/.local/state/baskul/baskul.log", text };
 }
@@ -326,26 +364,44 @@ function testArrivalCommand(command: unknown): ArrivalTest {
     : { result: "noAnswer", code: 1 };
 }
 
-function sampleActivity(): ActivityEvent[] {
+function sampleActivity(role: Role): ActivityEvent[] {
   const now = Date.now();
+  const minute = 60_000;
+  const isPrimary = role === "primary";
   return [
-    {
-      id: 3,
-      at: now - 120_000,
-      until: now - 120_000,
-      count: 1,
-      kind: "switchedTo",
-      peer: "macbook",
-    },
+    { id: 1, at: now - 52 * minute, until: now - 52 * minute, count: 1, kind: "started" },
     {
       id: 2,
-      at: now - 600_000,
-      until: now - 600_000,
+      at: now - 42 * minute,
+      until: now - 42 * minute,
       count: 1,
       kind: "connected",
-      peer: "pc-salon",
+      peer: isPrimary ? "macbook" : "bureau",
     },
-    { id: 1, at: now - 900_000, until: now - 900_000, count: 1, kind: "started" },
+    {
+      id: 3,
+      at: now - 34 * minute,
+      until: now - 11 * minute,
+      count: 14,
+      kind: "switchedHere",
+      names: [isPrimary ? "macbook" : "bureau"],
+    },
+    {
+      id: 4,
+      at: now - 5 * minute,
+      until: now - 5 * minute,
+      count: 1,
+      kind: isPrimary ? "connected" : "locked",
+      peer: isPrimary ? "pc-salon" : undefined,
+    },
+    {
+      id: 5,
+      at: now - 2 * minute,
+      until: now - 2 * minute,
+      count: 1,
+      kind: "switchedTo",
+      peer: isPrimary ? "macbook" : "bureau",
+    },
   ];
 }
 
@@ -442,6 +498,7 @@ function handle(state: MockState, cmd: string, args: InvokeArgs | undefined): un
     "test_arrival_command": () => testArrivalCommand(payload.command),
     "update_action": () => updateAction(state, payload.action),
     "start_daemon": () => startDaemon(state),
+    "window_button_layout": () => param("buttons"),
     "launch_options": () => ({ welcome: param("welcome") !== null }),
     "read_activity": () => ({ events: state.activity }),
     "clear_activity": () => clearActivity(state),
@@ -458,6 +515,10 @@ function handle(state: MockState, cmd: string, args: InvokeArgs | undefined): un
     "plugin:dialog|open": () => null,
     "open_config_file": () => null,
     "open_log_file": () => null,
+    "plugin:window|is_maximized": () => false,
+    "plugin:window|minimize": () => null,
+    "plugin:window|toggle_maximize": () => null,
+    "plugin:window|close": () => null,
     "plugin:app|version": () => VERSION,
     "plugin:opener|open_url": () => window.open(String(payload.url), "_blank") && null,
   };
@@ -466,6 +527,29 @@ function handle(state: MockState, cmd: string, args: InvokeArgs | undefined): un
     console.warn(`Faux backend : commande inconnue ${cmd}`, args);
   }
   return command ? command() : null;
+}
+
+// Les boutons de macOS sont ceux du système : dessinés ici pour voir la place qu'ils prennent
+function drawTrafficLights() {
+  const lights = document.createElement("div");
+  lights.style.cssText =
+    "position: fixed; top: 19px; left: 16px; z-index: 200; width: 54px; height: 14px; pointer-events: none;" +
+    ["#ff5f57", "#febc2e", "#28c840"]
+      .map(
+        (color, index) =>
+          `radial-gradient(circle 6px at ${7 + index * 20}px 7px, ${color} 96%, transparent)`
+      )
+      .join()
+      .replace(/^/, " background: ");
+  document.body.append(lights);
+}
+
+function mockSystem(os: string) {
+  const agents: Record<string, string> = { windows: "Windows", macos: "Mac", linux: "Linux" };
+  Object.defineProperty(navigator, "userAgent", { value: agents[os] });
+  if (os === "macos") {
+    drawTrafficLights();
+  }
 }
 
 export function installTauriMock() {
@@ -478,11 +562,12 @@ export function installTauriMock() {
     captureStartedAt: null,
     pairingStartedAt: null,
     profiles: {},
-    activity: sampleActivity(),
+    activity: sampleActivity(role),
     activityVersion: 1,
     updateAllStartedAt: null,
   };
   state.profiles = { Bureau: copyAsJson(state.config) };
+  mockSystem(osFromUrl(role));
   mockWindows("main");
   mockIPC((cmd, args) => handle(state, cmd, args), { shouldMockEvents: true });
 }

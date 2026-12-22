@@ -1,9 +1,9 @@
-$bar-height: 64px;
+$bar-height: 52px;
 $sider-width: 220px;
 $sider-collapsed-width: 64px;
 
-// Écart entre les panneaux flottants (AppLayout.vue), et avec les bords de la fenêtre
-$panel-gap: 12px;
+// Autour des cartes de la page, et jusqu'aux bords de la barre du haut
+$page-padding: 16px;
 
 $font-size-small: 12.5px;
 $font-size-help: 13px;

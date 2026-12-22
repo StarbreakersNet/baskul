@@ -5,7 +5,7 @@ import { useSettingsStore } from "@/stores/settings";
 // Raccourcis de la fenêtre (Ctrl, ou Cmd sur macOS) : chiffres pour les pages, S pour enregistrer
 const PAGE_KEYS: Record<string, string> = {
   "1": "home",
-  "2": "settings",
+  "2": "settings-machine",
   "3": "log",
   "4": "about",
 };

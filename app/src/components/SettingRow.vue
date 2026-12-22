@@ -1,10 +1,7 @@
 <script setup lang="ts">
-import { computed, inject, type Component } from "vue";
+import { computed, inject } from "vue";
 import { useThemeVars } from "naive-ui";
 import HFlex from "@/components/c/hFlex.vue";
-import HGrid from "@/components/c/hGrid.vue";
-import HGridItem from "@/components/c/hGridItem.vue";
-import HIcon from "@/components/c/hIcon.vue";
 import HTag from "@/components/c/hTag.vue";
 import HText from "@/components/c/hText.vue";
 import ExpandTransition from "@/components/ExpandTransition.vue";
@@ -14,7 +11,6 @@ import type { Role } from "@/types/Config";
 
 const {
   label,
-  icon,
   help,
   machine,
   os,
@@ -22,7 +18,6 @@ const {
   show = true,
 } = defineProps<{
   label: string;
-  icon?: Component;
   help?: string;
   /** La ligne n'apparaît que pour ce rôle */
   machine?: Role;
@@ -45,81 +40,83 @@ const themeVars = useThemeVars();
 const isShown = computed(() => show && (!machine || role?.value === machine));
 const isOtherOs = computed(() => !!os && currentOs?.value !== os);
 const osName = computed(() => osLabel(os ?? ""));
-const dividerColor = computed(() => themeVars.value.dividerColor);
-const primaryColor = computed(() => themeVars.value.primaryColor);
 </script>
 
 <template>
   <expand-transition>
     <div v-if="isShown" :class="['setting-row', { 'setting-row--off': disabled || isOtherOs }]">
-      <h-grid
-        cols="1 560:2"
-        item-style="align-self: center"
-        responsive="self"
-        :x-gap="24"
-        :y-gap="8">
-        <h-grid-item>
-          <h-flex align="start" :size="12" :wrap="false">
-            <span v-if="icon" class="setting-row-icon">
-              <h-icon :component="icon" :size="18" />
-            </span>
-            <div class="setting-row-text">
-              <h-flex align="center" :size="8">
-                <h-text strong>{{ label }}</h-text>
-                <h-tag
-                  v-if="os"
-                  :bordered="false"
-                  size="small"
-                  :type="isOtherOs ? 'default' : 'info'">
-                  {{ isOtherOs ? $t("common.osOnly", { os: osName }) : osName }}
-                </h-tag>
-              </h-flex>
-              <h-text v-if="help || $slots.help" class="help-text" depth="3" tag="div">
-                <slot name="help">{{ help }}</slot>
-              </h-text>
-            </div>
+      <div class="setting-row-line">
+        <div class="setting-row-text">
+          <h-flex align="center" :size="8">
+            <h-text strong>{{ label }}</h-text>
+            <h-tag v-if="os" :bordered="false" size="small" :type="isOtherOs ? 'default' : 'info'">
+              {{ isOtherOs ? $t("common.osOnly", { os: osName }) : osName }}
+            </h-tag>
           </h-flex>
-        </h-grid-item>
-        <h-grid-item>
-          <h-flex align="center" :inert="isOtherOs || undefined" :size="8">
-            <slot />
-          </h-flex>
-        </h-grid-item>
-      </h-grid>
+          <h-text v-if="help || $slots.help" class="help-text" depth="3" tag="div">
+            <slot name="help">{{ help }}</slot>
+          </h-text>
+        </div>
+        <div class="setting-row-control" :inert="isOtherOs || undefined">
+          <slot />
+        </div>
+      </div>
     </div>
   </expand-transition>
 </template>
 
 <style lang="scss" scoped>
-@use "@/assets/variables";
-
 .setting-row {
-  padding: 12px 0;
+  padding: 13px 0;
+  container-type: inline-size;
   transition: opacity 0.15s;
 
   & + & {
-    border-top: 1px solid v-bind(dividerColor);
+    border-top: 1px solid v-bind("themeVars.dividerColor");
   }
 }
 
-.setting-row-icon {
-  display: inline-flex;
-  flex: none;
+.setting-row-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
   align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: v-bind("themeVars.borderRadius");
-  background: color-mix(in srgb, v-bind(primaryColor) variables.$accent-tint, transparent);
-  color: v-bind(primaryColor);
+  justify-content: space-between;
 }
 
 .setting-row-text {
+  flex: 1 1 220px;
   min-width: 0;
-  padding-top: 6px;
+}
+
+.setting-row-control {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: flex-end;
+  max-width: 100%;
+  margin-left: auto;
 }
 
 .setting-row--off {
   opacity: 0.45;
+}
+
+@container (max-width: 520px) {
+  .setting-row-line {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .setting-row-text {
+    flex: none;
+  }
+
+  .setting-row-control {
+    justify-content: flex-start;
+    margin-left: 0;
+  }
 }
 </style>

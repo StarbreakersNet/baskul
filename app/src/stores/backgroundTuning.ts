@@ -4,10 +4,10 @@ import { readLocalJson, writeLocalJson } from "@/utils/localSetting";
 
 export interface BackgroundTuning {
   speed: number;
-  /** Opacité du cadre (barre latérale, en-tête, pied de page), de 0 à 1 */
-  frameOpacity: number;
-  /** Flou sous le cadre (px) */
-  frameBlur: number;
+  /** Opacité des panneaux (cartes, barre latérale, barre du haut), de 0 à 1 */
+  panelOpacity: number;
+  /** Flou sous les panneaux (px) */
+  panelBlur: number;
   /** Pas de la grille de points (px) */
   spacing: number;
 }
@@ -16,8 +16,8 @@ const STORAGE_KEY = "baskul.backgroundTrial";
 
 export const DEFAULT_TUNING: BackgroundTuning = {
   speed: 0.7,
-  frameOpacity: 0.8,
-  frameBlur: 10,
+  panelOpacity: 0.8,
+  panelBlur: 28,
   spacing: 6,
 };
 

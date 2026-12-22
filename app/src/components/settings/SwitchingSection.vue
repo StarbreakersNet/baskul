@@ -1,13 +1,4 @@
 <script setup lang="ts">
-import {
-  IconArrowBarLeft,
-  IconArrowBarRight,
-  IconArrowsRightLeft,
-  IconBorderCorners,
-  IconBorderOuter,
-  IconLayoutGrid,
-  IconLock,
-} from "@tabler/icons-vue";
 import { computed } from "vue";
 import HAlert from "@/components/c/hAlert.vue";
 import HSwitch from "@/components/c/hSwitch.vue";
@@ -18,18 +9,19 @@ import LinuxNotice from "@/components/LinuxNotice.vue";
 import NumberInput from "@/components/NumberInput.vue";
 import PausePrograms from "@/components/PausePrograms.vue";
 import PositionPicker from "@/components/PositionPicker.vue";
+import SettingGroup from "@/components/SettingGroup.vue";
 import SettingRow from "@/components/SettingRow.vue";
 import ExpandTransition from "@/components/ExpandTransition.vue";
+import { useMachines } from "@/composables/useMachines";
+import { useSettingsStore } from "@/stores/settings";
 import type { BaskulConfig } from "@/types/Config";
-import type { DaemonInfo, Peer } from "@/types/Daemon";
 
 const config = defineModel<BaskulConfig>("config", { required: true });
 
-const { info, peers } = defineProps<{
-  info: DaemonInfo;
-  peers: Peer[];
-}>();
+const settings = useSettingsStore();
+const { peers } = useMachines();
 
+const os = computed(() => settings.info?.os ?? "");
 const hasEdgeSwitching = computed(() => config.value.screen.edge_switching);
 // Sans bascule par les bords, seuls les raccourcis mènent d'une machine à l'autre
 const isMissingHotkey = computed(
@@ -40,81 +32,73 @@ const isMissingHotkey = computed(
 <template>
   <div>
     <linux-notice />
-    <div class="switching-layout">
-      <h-text strong>{{ $t("settings.layout.title") }}</h-text>
-      <h-text class="help-text" depth="3" tag="div">{{ $t("settings.layout.help") }}</h-text>
+    <setting-group :title="$t('settings.layout.title')">
+      <h-text class="switching-help" depth="3" tag="div">{{ $t("settings.layout.help") }}</h-text>
       <layout-editor
         v-model="config.layout.machines"
-        class="switching-editor"
-        :os="info.os"
+        :corner-size="config.screen.corner_size"
+        :has-edges="hasEdgeSwitching"
+        :new-side="config.screen.secondary_position"
+        :os="os"
         :peers="peers"
-        :primary-name="config.name || info.hostname" />
-    </div>
-    <setting-row
-      :icon="IconArrowBarRight"
-      :help="$t('settings.switching.goToSecondaryHelp')"
-      :label="$t('settings.switching.goToSecondary')">
-      <hotkey-input v-model="config.hotkeys.switch_to_secondary" :os="info.os" />
-    </setting-row>
-    <setting-row
-      :icon="IconArrowBarLeft"
-      :help="$t('settings.switching.returnHereHelp')"
-      :label="$t('settings.switching.returnHere')">
-      <hotkey-input v-model="config.hotkeys.return_to_primary" :os="info.os" />
-    </setting-row>
-    <setting-row
-      :icon="IconArrowsRightLeft"
-      :help="$t('settings.switching.nextHelp')"
-      :label="$t('settings.switching.next')">
-      <hotkey-input v-model="config.hotkeys.next_machine" :os="info.os" />
-    </setting-row>
-    <expand-transition>
-      <div v-if="!hasEdgeSwitching && isMissingHotkey" class="switching-alert">
-        <h-alert type="warning">{{ $t("settings.switching.hotkeysNeeded") }}</h-alert>
-      </div>
-    </expand-transition>
-    <setting-row
-      :icon="IconBorderOuter"
-      :help="$t('settings.switching.edgesHelp')"
-      :label="$t('settings.switching.edges')">
-      <h-switch v-model:value="config.screen.edge_switching" />
-    </setting-row>
-    <pause-programs v-model="config.screen.pause_edges_for" />
-    <setting-row
-      :icon="IconLayoutGrid"
-      :help="$t('settings.switching.positionHelp')"
-      :label="$t('settings.switching.position')">
-      <position-picker v-model="config.screen.secondary_position" />
-    </setting-row>
-    <setting-row
-      :icon="IconBorderCorners"
-      :disabled="!hasEdgeSwitching"
-      :help="$t('settings.switching.cornersHelp')"
-      :label="$t('settings.switching.corners')">
-      <number-input
-        v-model="config.screen.corner_size"
+        :primary-name="config.name || settings.info?.hostname || ''" />
+      <setting-row
+        :help="$t('settings.switching.positionHelp')"
+        :label="$t('settings.switching.position')">
+        <position-picker v-model="config.screen.secondary_position" />
+      </setting-row>
+    </setting-group>
+
+    <setting-group :title="$t('settings.switching.edgesTitle')">
+      <setting-row
+        :help="$t('settings.switching.edgesHelp')"
+        :label="$t('settings.switching.edges')">
+        <h-switch v-model:value="config.screen.edge_switching" />
+      </setting-row>
+      <expand-transition>
+        <div v-if="!hasEdgeSwitching && isMissingHotkey" class="switching-alert">
+          <h-alert type="warning">{{ $t("settings.switching.hotkeysNeeded") }}</h-alert>
+        </div>
+      </expand-transition>
+      <setting-row
         :disabled="!hasEdgeSwitching"
-        :max="500"
-        :min="0"
-        :precision="0"
-        suffix="px" />
-    </setting-row>
-    <setting-row
-      :icon="IconLock"
-      :help="$t('settings.switching.lockHelp')"
-      :label="$t('settings.switching.lock')">
-      <hotkey-input v-model="config.hotkeys.toggle_lock" :os="info.os" />
-    </setting-row>
+        :help="$t('settings.switching.cornersHelp')"
+        :label="$t('settings.switching.corners')">
+        <number-input
+          v-model="config.screen.corner_size"
+          :disabled="!hasEdgeSwitching"
+          :max="500"
+          :min="0"
+          :precision="0"
+          suffix="px" />
+      </setting-row>
+      <pause-programs v-model="config.screen.pause_edges_for" />
+    </setting-group>
+
+    <setting-group :title="$t('settings.switching.hotkeysTitle')">
+      <setting-row
+        :help="$t('settings.switching.goToSecondaryHelp')"
+        :label="$t('settings.switching.goToSecondary')">
+        <hotkey-input v-model="config.hotkeys.switch_to_secondary" :os="os" />
+      </setting-row>
+      <setting-row
+        :help="$t('settings.switching.returnHereHelp')"
+        :label="$t('settings.switching.returnHere')">
+        <hotkey-input v-model="config.hotkeys.return_to_primary" :os="os" />
+      </setting-row>
+      <setting-row :help="$t('settings.switching.nextHelp')" :label="$t('settings.switching.next')">
+        <hotkey-input v-model="config.hotkeys.next_machine" :os="os" />
+      </setting-row>
+      <setting-row :help="$t('settings.switching.lockHelp')" :label="$t('settings.switching.lock')">
+        <hotkey-input v-model="config.hotkeys.toggle_lock" :os="os" />
+      </setting-row>
+    </setting-group>
   </div>
 </template>
 
 <style lang="scss" scoped>
-.switching-layout {
-  padding: 12px 0 16px;
-}
-
-.switching-editor {
-  margin-top: 12px;
+.switching-help {
+  margin-bottom: 12px;
 }
 
 .switching-alert {

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onActivated, onBeforeUnmount, onDeactivated } from "vue";
+import { useI18n } from "vue-i18n";
 import { useThemeVars } from "naive-ui";
 import HCard from "@/components/c/hCard.vue";
 import HFlex from "@/components/c/hFlex.vue";
@@ -7,11 +8,12 @@ import HTag from "@/components/c/hTag.vue";
 import HText from "@/components/c/hText.vue";
 import ExpandTransition from "@/components/ExpandTransition.vue";
 import { useLatencyStore } from "@/stores/latency";
+import { withAlpha } from "@/utils/color";
 import { formatMs, latencyStats, sparklinePoints, type LinkQuality } from "@/utils/latency";
 
 const REFRESH_MS = 2000;
-const CHART_WIDTH = 180;
-const CHART_HEIGHT = 32;
+const CHART_WIDTH = 300;
+const CHART_HEIGHT = 44;
 const QUALITY_TAGS: Record<LinkQuality, "success" | "warning" | "error"> = {
   good: "success",
   fair: "warning",
@@ -20,15 +22,20 @@ const QUALITY_TAGS: Record<LinkQuality, "success" | "warning" | "error"> = {
 
 const latency = useLatencyStore();
 const themeVars = useThemeVars();
+const { locale } = useI18n();
 
 const rows = computed(() =>
-  latency.peers.map(peer => ({
-    name: peer.name,
-    stats: latencyStats(peer.samples),
-    points: sparklinePoints(peer.samples, CHART_WIDTH, CHART_HEIGHT),
-  }))
+  latency.peers.map(peer => {
+    const points = sparklinePoints(peer.samples, CHART_WIDTH, CHART_HEIGHT);
+    return {
+      name: peer.name,
+      stats: latencyStats(peer.samples),
+      points,
+      area: `0,${CHART_HEIGHT} ${points} ${CHART_WIDTH},${CHART_HEIGHT}`,
+    };
+  })
 );
-const lineColor = computed(() => themeVars.value.primaryColor);
+const areaColor = computed(() => withAlpha(themeVars.value.primaryColor, 0.16));
 
 let refreshTimer: ReturnType<typeof setInterval> | undefined;
 
@@ -53,45 +60,43 @@ onBeforeUnmount(stopRefreshing);
       <h-card size="small" :title="$t('network.title')">
         <expand-transition group>
           <div v-for="row in rows" :key="row.name" class="network-row">
-            <h-flex align="center" justify="space-between" :size="16">
-              <h-flex :size="2" vertical>
-                <h-text strong>{{ row.name }}</h-text>
-                <h-text v-if="row.stats" class="small-text" depth="3">
-                  {{
-                    $t("network.summary", {
-                      average: formatMs(row.stats.average),
-                      max: formatMs(row.stats.max),
-                    })
-                  }}
-                </h-text>
-              </h-flex>
-              <h-flex align="center" :size="12" :wrap="false">
-                <svg
-                  aria-hidden="true"
-                  class="network-chart"
-                  :height="CHART_HEIGHT"
-                  :viewBox="`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`"
-                  :width="CHART_WIDTH">
-                  <polyline
-                    fill="none"
-                    :points="row.points"
-                    :stroke="lineColor"
-                    stroke-linejoin="round"
-                    stroke-width="1.5" />
-                </svg>
-                <transition mode="out-in" name="fade">
-                  <h-tag
-                    v-if="row.stats"
-                    :key="row.stats.quality"
-                    :bordered="false"
-                    class="network-value"
-                    round
-                    :type="QUALITY_TAGS[row.stats.quality]">
-                    {{ $t("network.ms", { ms: formatMs(row.stats.last) }) }}
-                  </h-tag>
-                </transition>
-              </h-flex>
+            <h-flex align="center" justify="space-between" :size="12" :wrap="false">
+              <h-text strong>{{ row.name }}</h-text>
+              <transition mode="out-in" name="fade">
+                <h-tag
+                  v-if="row.stats"
+                  :key="row.stats.quality"
+                  :bordered="false"
+                  class="network-value"
+                  round
+                  size="small"
+                  :type="QUALITY_TAGS[row.stats.quality]">
+                  {{ $t("network.ms", { ms: formatMs(row.stats.last, locale) }) }}
+                </h-tag>
+              </transition>
             </h-flex>
+            <svg
+              aria-hidden="true"
+              class="network-chart"
+              preserveAspectRatio="none"
+              :viewBox="`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`">
+              <polygon :fill="areaColor" :points="row.area" />
+              <polyline
+                fill="none"
+                :points="row.points"
+                :stroke="themeVars.primaryColor"
+                stroke-linejoin="round"
+                stroke-width="1.75"
+                vector-effect="non-scaling-stroke" />
+            </svg>
+            <h-text v-if="row.stats" class="small-text" depth="3" tag="div">
+              {{
+                $t("network.summary", {
+                  average: formatMs(row.stats.average, locale),
+                  max: formatMs(row.stats.max, locale),
+                })
+              }}
+            </h-text>
           </div>
         </expand-transition>
         <template #footer>
@@ -105,16 +110,18 @@ onBeforeUnmount(stopRefreshing);
 <style lang="scss" scoped>
 // Écart en padding : il grandit avec la carte
 .network-card {
-  padding-top: 16px;
+  padding-bottom: 16px;
 }
 
 .network-row {
-  padding: 6px 0;
+  padding: 4px 0 10px;
 }
 
 .network-chart {
-  flex: none;
-  overflow: visible;
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin: 6px 0 4px;
 }
 
 .network-value {

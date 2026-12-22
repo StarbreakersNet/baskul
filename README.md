@@ -114,9 +114,9 @@ Au premier lancement, Baskul crée sa configuration et ouvre ses **réglages**.
 
 1. **Rôle.** Sur la machine qui a le clavier et la souris, choisissez **Principale** ; sur les autres, **Pilotée**. Donnez à chacune un **nom affiché** parlant (« Bureau », « Atelier »…) : c'est lui qui apparaît dans les menus et la bulle d'arrivée.
 2. **Secret partagé.** Le plus simple : sur la principale, Accueil › « Afficher un code » ; sur la pilotée, Accueil › saisissez les six chiffres puis « Rejoindre ». Elle reçoit le secret et redémarre. Le code vaut deux minutes et trois essais. Sinon, copiez le secret de la principale (bouton « Copier ») et collez-le dans les réglages de chaque pilotée : il doit être **identique** partout.
-3. **Connexion.** Rien à saisir : chaque pilotée trouve la principale sur le réseau local (« Machines principales trouvées », onglet Connexion). Si elle ne la trouve pas (réseau qui bloque Bonjour, sous-réseaux différents…), indiquez l'**adresse de la principale** dans « Se connecter à » : elle est affichée dans l'onglet Connexion de la principale.
+3. **Connexion.** Rien à saisir : chaque pilotée trouve la principale sur le réseau local (« Machines principales trouvées », page Cette machine). Si elle ne la trouve pas (réseau qui bloque Bonjour, sous-réseaux différents…), indiquez l'**adresse de la principale** dans « Se connecter à » : elle est affichée dans la page Cette machine de la principale.
 4. Cliquez sur **Enregistrer et redémarrer** sur chaque machine.
-5. **Disposition.** Une pilotée qui se connecte pour la première fois est placée à côté de la principale (à droite par défaut). Dans les réglages de la principale, onglet **Changer de machine**, faites glisser les pilotées sur la grille pour reproduire la place réelle des écrans.
+5. **Disposition.** Une pilotée qui se connecte pour la première fois est placée à côté de la principale (à droite par défaut). Dans les réglages de la principale, page **Écrans**, faites glisser les pilotées sur la grille pour reproduire la place réelle des écrans.
 
 L'icône de Baskul (barre des menus ou zone de notification) devient **verte** une fois connectée. Appuyez sur **Maj + F12**, ou amenez la souris au bord de l'écran du côté d'une pilotée : le curseur y passe. 🎉
 
@@ -151,17 +151,17 @@ Si la connexion avec la pilotée en cours tombe, Baskul attend quelques secondes
 
 **Profils de réglages.** Le bouton en haut de la fenêtre (« Réglages personnalisés » ou le nom du profil actif) enregistre les réglages actuels sous un nom (« Jeu », « Bureau »…) et passe d'un profil à l'autre ; le menu de l'icône les propose aussi. Un profil retient la souris, le défilement, les boutons, le clavier, le presse-papiers, les bords de l'écran et l'activité partagée ; le rôle, le nom, la connexion, la grille et les raccourcis ne changent pas. Les profils sont dans `profiles.json`, à côté de `config.toml`. Appliquer un profil redémarre Baskul (une ou deux secondes).
 
-**Exporter et importer.** Onglet Avancé : « Exporter… » écrit les réglages et les profils dans un fichier JSON ; « Importer… » les reprend sur une autre machine (ou après une réinstallation). La machine garde son rôle, son nom, ses adresses, sa carte réseau, sa grille et sa [commande d'arrivée](#choisir-où-le-curseur-arrive) ; le secret partagé vient du fichier. Baskul redémarre ensuite.
+**Exporter et importer.** Page Avancé : « Exporter… » écrit les réglages et les profils dans un fichier JSON ; « Importer… » les reprend sur une autre machine (ou après une réinstallation). La machine garde son rôle, son nom, ses adresses, sa carte réseau, sa grille et sa [commande d'arrivée](#choisir-où-le-curseur-arrive) ; le secret partagé vient du fichier. Baskul redémarre ensuite.
 
-**Programmes qui suspendent les bords.** Un jeu qui capture la souris (FPS, MMO…) peut faire passer le curseur sur une autre machine par erreur. Ajoutez-le à « Programmes qui suspendent les bords » (onglet Changer de machine, ou Souris sur une pilotée) : tant qu'il est au premier plan sur cette machine, la bascule par les bords est suspendue ; les raccourcis clavier marchent toujours. Baskul le signale dans l'info-bulle de l'icône, sur l'accueil et, si les notifications sont activées (onglet Interface), par une notification. La fenêtre propose d'ajouter le dernier programme utilisé. Windows et macOS.
+**Programmes qui suspendent les bords.** Un jeu qui capture la souris (FPS, MMO…) peut faire passer le curseur sur une autre machine par erreur. Ajoutez-le à « Programmes qui suspendent les bords » (page Écrans, ou Souris sur une pilotée) : tant qu'il est au premier plan sur cette machine, la bascule par les bords est suspendue ; les raccourcis clavier marchent toujours. Baskul le signale dans l'info-bulle de l'icône, sur l'accueil et, si les notifications sont activées (page Interface), par une notification. La fenêtre propose d'ajouter le dernier programme utilisé. Windows et macOS.
 
-**Bulle d'arrivée.** Quand le clavier et la souris arrivent sur une machine, son nom s'affiche un instant près du curseur, avec le logo de son système, puis s'efface. Elle ne prend pas le focus et laisse passer les clics. Réglage « Bulle d'arrivée », onglet Interface, sur chaque machine.
+**Bulle d'arrivée.** Quand le clavier et la souris arrivent sur une machine, son nom s'affiche un instant près du curseur, avec le logo de son système, puis s'efface. Elle ne prend pas le focus et laisse passer les clics. Réglage « Bulle d'arrivée », page Interface, sur chaque machine.
 
 **Curseur masqué.** Le curseur n'est visible que sur la machine où agissent le clavier et la souris. Sur une pilotée, il revient dès que l'on bouge sa propre souris ou son trackpad, ou si la connexion est coupée.
 
-**Presse-papiers.** Les images partent dans leur format d'origine (PNG, JPEG, GIF, WebP, HEIC…) ; seul le TIFF interne de macOS devient un PNG. Pour les formats que le système d'arrivée lit mal (HEIC, WebP…), un PNG est ajouté. Les **fichiers et dossiers** copiés dans le Finder ou l'Explorateur sont transférés en arrière-plan, puis collés depuis un dossier temporaire de Baskul ; une nouvelle copie annule un transfert en cours. Copier une seule image en tant que fichier permet aussi de la coller comme image. La principale relaie le presse-papiers entre les pilotées. Les limites de taille se règlent dans l'onglet Presse-papiers.
+**Presse-papiers.** Les images partent dans leur format d'origine (PNG, JPEG, GIF, WebP, HEIC…) ; seul le TIFF interne de macOS devient un PNG. Pour les formats que le système d'arrivée lit mal (HEIC, WebP…), un PNG est ajouté. Les **fichiers et dossiers** copiés dans le Finder ou l'Explorateur sont transférés en arrière-plan, puis collés depuis un dossier temporaire de Baskul ; une nouvelle copie annule un transfert en cours. Copier une seule image en tant que fichier permet aussi de la coller comme image. La principale relaie le presse-papiers entre les pilotées. Les limites de taille se règlent dans la page Presse-papiers.
 
-**Activité partagée.** Tant que vous êtes actif sur une machine, les autres restent actives elles aussi : pas de veille de l'écran ni d'économiseur, et le statut « actif » de Teams, Discord, Slack… est conservé. Une manette utilisée sur la principale compte aussi (Windows : manettes XInput et Steam Controller ; macOS : manettes HID). Quand vous vous absentez, les signaux cessent et chaque machine compte son inactivité comme d'habitude ; à votre retour, les machines en économiseur d'écran se réveillent. Chaque machine décide pour elle-même (réglage « Activité partagée », onglet Connexion, activé par défaut).
+**Activité partagée.** Tant que vous êtes actif sur une machine, les autres restent actives elles aussi : pas de veille de l'écran ni d'économiseur, et le statut « actif » de Teams, Discord, Slack… est conservé. Une manette utilisée sur la principale compte aussi (Windows : manettes XInput et Steam Controller ; macOS : manettes HID). Quand vous vous absentez, les signaux cessent et chaque machine compte son inactivité comme d'habitude ; à votre retour, les machines en économiseur d'écran se réveillent. Chaque machine décide pour elle-même (réglage « Activité partagée », page Cette machine, activé par défaut).
 
 ### Commandes pour d'autres applications
 
@@ -190,13 +190,13 @@ L'écran est désigné par un identifiant de la machine **d'arrivée** :
 | Windows | Chemin du moniteur (`\\?\DISPLAY#…`, le `monitorDevicePath` de DisplayConfig), le même après un rebranchement ; ou nom GDI (`\\.\DISPLAY1`) |
 | macOS | UUID de l'écran (`CGDisplayCreateUUIDFromDisplayID`), le même après un rebranchement ; ou son numéro (`CGDirectDisplayID`) |
 
-Baskul doit être lancé sur la machine où la commande s'exécute ; lancée sur une pilotée, la commande est transmise à la principale. En cas d'erreur (Baskul pas lancé, nom inconnu, machines pas connectées…), un message s'affiche sur la sortie d'erreur et le code de sortie vaut 1. Le chemin complet de la commande, prêt à copier, est dans les réglages (onglet Avancé). Sur macOS : `/Applications/Baskul.app/Contents/MacOS/baskul switch here`, par exemple dans une action « Execute Shell Script » de Keyboard Maestro. Sous Windows, `baskul.exe` est une application sans console : dans un script, lancez-la avec `start /wait` pour attendre son code de sortie.
+Baskul doit être lancé sur la machine où la commande s'exécute ; lancée sur une pilotée, la commande est transmise à la principale. En cas d'erreur (Baskul pas lancé, nom inconnu, machines pas connectées…), un message s'affiche sur la sortie d'erreur et le code de sortie vaut 1. Le chemin complet de la commande, prêt à copier, est dans les réglages (page Avancé). Sur macOS : `/Applications/Baskul.app/Contents/MacOS/baskul switch here`, par exemple dans une action « Execute Shell Script » de Keyboard Maestro. Sous Windows, `baskul.exe` est une application sans console : dans un script, lancez-la avec `start /wait` pour attendre son code de sortie.
 
 ### Choisir où le curseur arrive
 
 Quand le clavier et la souris arrivent sur une machine par un raccourci, le menu ou `baskul switch` sans `--at`, le curseur reprend sa dernière position. Un programme de votre choix peut décider d'un autre endroit : par exemple une application qui affiche l'écran d'une autre machine, pour que le curseur arrive là où on le voyait.
 
-La commande se règle sur la machine **d'arrivée** : « Point d'arrivée du curseur », onglet Avancé, avec un bouton pour l'essayer. Vide (par défaut), rien ne change. Elle n'est jamais lancée quand on arrive par un bord ou avec `--at`, ni quand le curseur revient sur la principale parce que la connexion est coupée.
+La commande se règle sur la machine **d'arrivée** : « Point d'arrivée du curseur », page Avancé, avec un bouton pour l'essayer. Vide (par défaut), rien ne change. Elle n'est jamais lancée quand on arrive par un bord ou avec `--at`, ni quand le curseur revient sur la principale parce que la connexion est coupée.
 
 Elle reçoit quatre variables d'environnement, vides quand la valeur est inconnue :
 
@@ -266,7 +266,7 @@ Dans le menu de Baskul, choisissez **Réglages…** : la fenêtre de Baskul s'ou
 
 Dans les réglages :
 
-- Les réglages sont rangés par onglets. Ceux qui ne concernent pas le rôle de cette machine sont masqués ; ceux qui ne servent que sur un système (par exemple « macOS uniquement ») sont grisés ailleurs.
+- Les réglages sont rangés par pages, dans le menu de gauche. Ceux qui ne concernent pas le rôle de cette machine sont masqués ; ceux qui ne servent que sur un système (par exemple « macOS uniquement ») sont grisés ailleurs.
 - Pour un raccourci, cliquez sur « Modifier » puis tapez la combinaison. Sur la machine principale, c'est Baskul lui-même qui la relève : elle ne déclenche alors aucun raccourci, et toutes les touches fonctionnent (F11, F12…).
 - Le bouton « Ouvrir le fichier » donne accès au fichier texte, par exemple pour le remappage de touches. Quand les réglages sont enregistrés, les commentaires du fichier sont conservés.
 - Si le fichier de configuration contient une erreur, Baskul ouvre ses réglages pour la corriger.
@@ -323,7 +323,7 @@ Peu après son démarrage, puis toutes les six heures, Baskul cherche une nouvel
 - macOS : Baskul.app est remplacée là où elle se trouve ; il faut donc pouvoir écrire dans son dossier (c'est le cas d'un compte administrateur dans Applications). Les versions publiées sont toutes signées avec le même certificat : macOS garde l'autorisation **Accessibilité** après une mise à jour. Si elle est tout de même redemandée (passage depuis la 0.7.1 ou une version antérieure, signées autrement), activez de nouveau **Baskul** dans les Réglages, et Baskul redémarre tout seul (voir [Dépannage](#6-dépannage)).
 - Windows : les programmes sont remplacés dans leur dossier (les anciens, renommés en `.old`, sont effacés au démarrage suivant).
 - Linux : la nouvelle version est signalée ; installez-la à la main.
-- Pour ne plus chercher automatiquement : « Mises à jour automatiques », onglet Avancé (`[updates] check = false`).
+- Pour ne plus chercher automatiquement : « Mises à jour automatiques », page Avancé (`[updates] check = false`).
 
 ---
 
@@ -335,10 +335,10 @@ Peu après son démarrage, puis toutes les six heures, Baskul cherche une nouvel
 - Toutes les machines doivent avoir la **même version** de Baskul. Sinon, le menu affiche « versions incompatibles ».
 - La principale doit accepter les connexions entrantes (port TCP 24870 par défaut, et 24871 pendant un appairage par code) : pare-feu de Windows (*Autoriser une application via le pare-feu*, réseaux privés) ou de macOS (*Réglages → Réseau → Pare-feu → Options*).
 - Les machines doivent être sur le même réseau. Si la découverte automatique ne trouve pas la principale (Wi-Fi invité, réseau d'entreprise, sous-réseaux différents…), indiquez son adresse dans « Se connecter à », et pensez à lui donner une IP fixe dans votre box (bail DHCP statique).
-- Plusieurs cartes réseau (Ethernet et Wi-Fi, VPN…) : choisissez la bonne dans « Carte réseau », onglet Connexion.
+- Plusieurs cartes réseau (Ethernet et Wi-Fi, VPN…) : choisissez la bonne dans « Carte réseau », page Cette machine.
 - Deux pilotées ne peuvent pas porter le même nom : la seconde est refusée et son menu l'indique. Changez son « Nom affiché ».
 
-**Une pilotée n'est pas là où je l'attends.** Dans les réglages de la principale, onglet Changer de machine, déplacez-la sur la grille.
+**Une pilotée n'est pas là où je l'attends.** Dans les réglages de la principale, page Écrans, déplacez-la sur la grille.
 
 **Les touches `²` / `@` et `<` / `>` sont inversées.** Réglez `[keyboard] iso_swap = "on"` (ou `"off"`) sur la pilotée macOS, puis redémarrez Baskul.
 

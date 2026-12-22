@@ -66,7 +66,15 @@
       "home": "Home",
       "settings": "Settings",
       "log": "Log",
-      "about": "About"
+      "about": "About",
+      "machine": "This machine",
+      "switching": "Screens",
+      "mouse": "Mouse",
+      "keyboard": "Keyboard",
+      "clipboard": "Clipboard",
+      "interface": "Interface",
+      "advanced": "Advanced",
+      "updateReady": "Install {version}"
     },
     "common": {
       "cancel": "Cancel",
@@ -88,6 +96,12 @@
       "starting": "Starting…",
       "restarting": "Restarting…"
     },
+    "window": {
+      "minimize": "Minimize",
+      "maximize": "Maximize",
+      "restore": "Restore",
+      "close": "Close"
+    },
     "layout": {
       "offlineTitle": "Baskul is not running",
       "offlineText": "This page appears as soon as Baskul is running.",
@@ -97,7 +111,6 @@
       "saveRestart": "Save and Restart",
       "closeTitle": "Unsaved changes",
       "closeText": "Close without saving?",
-      "saved": "Settings up to date",
       "shortcuts": "Keyboard shortcuts",
       "shortcutPages": "Home, Settings, Log, About",
       "shortcutSave": "Save settings",
@@ -112,10 +125,8 @@
     },
     "home": {
       "starting": "Starting…",
-      "connectedTo": "Connected to “{peer}”",
       "noConnection": "Not connected",
       "waiting": "Waiting for the other computers",
-      "since": "since {time} ({ago})",
       "thisMachine": "This computer",
       "keyboardMouse": "Keyboard and mouse",
       "cursorLocked": "Cursor locked",
@@ -128,7 +139,6 @@
       "connectsTo": "Connects to {address}",
       "listensOn": "Waits for controlled computers on {address}",
       "version": "Version",
-      "switching": "Switching computers",
       "goToSecondary": "Go to the last controlled computer",
       "returnHere": "Come back to this computer",
       "lockCursor": "Lock the cursor",
@@ -145,10 +155,6 @@
       "clipboardOff": "Not shared",
       "clipboardImages": "Shared, including images",
       "clipboardText": "Shared (text only)",
-      "settings": "Settings",
-      "log": "Log",
-      "connectedMany": "{n} controlled computers connected",
-      "connectedToPrimary": "Connected to the main computer “{peer}”",
       "waitingClientsHelp": "Start Baskul on the computers to control, with the same secret.",
       "waitingPrimaryHelp": "Make sure Baskul is running on the main computer, with the same secret.",
       "client": "Controlled",
@@ -197,26 +203,23 @@
       "edgesPausedTitle": "Edge switching paused",
       "edgesPausedText": "\"{program}\" is in the foreground. Keyboard shortcuts still work.",
       "eventEdgesRuns": "Edge switching paused {count} times ({names})",
-      "eventPaired": "\"{name}\" joined with a code"
+      "eventPaired": "\"{name}\" joined with a code",
+      "emptySeat": "Your second screen",
+      "keyboardMouseOn": "Keyboard and mouse on",
+      "goToName": "Go to {name}",
+      "pickScreen": "Click a screen to send the keyboard and mouse there.",
+      "factLatency": "round trip",
+      "factSince": "connected",
+      "factPeers": "controlled machine | controlled machines",
+      "factSwitches": "switch today | switches today",
+      "shortcuts": "Shortcuts",
+      "activityRun": "{from} to {to}"
     },
     "settings": {
       "restarting": "Restarting Baskul…",
       "welcomeTitle": "Welcome to Baskul!",
-      "welcomeIntro": "To link your computers:",
-      "welcomeStep1": "Choose this computer's role: the main one has the keyboard and mouse, the others are controlled.",
-      "welcomeStep2": "The secret must be the same on every computer: copy the main computer's secret to the controlled ones.",
-      "welcomeStep3": "Controlled computers find the main one on their own on the local network. Otherwise, enter its address in “Connect to”.",
-      "welcomeEnd": "Save: Baskul restarts with these settings.",
+      "welcomeIntro": "Three steps to link your machines.",
       "configUnreadable": "The configuration file cannot be read",
-      "tabs": {
-        "connection": "Connection",
-        "switching": "Switching",
-        "mouse": "Mouse",
-        "keyboard": "Keyboard",
-        "clipboard": "Clipboard",
-        "interface": "Interface",
-        "advanced": "Advanced"
-      },
       "machine": {
         "title": "This computer",
         "aria": "Role of this computer",
@@ -228,7 +231,6 @@
         "nameHelp": "Optional. Defaults to the computer's name."
       },
       "connection": {
-        "intro": "The main computer waits for the controlled ones; each controlled computer connects to it.",
         "address": "This computer's address",
         "addressHelp": "Controlled computers find it on their own on the local network; otherwise, enter this address in their “Connect to”.",
         "connect": "Connect to",
@@ -256,7 +258,9 @@
         "interface": "Network adapter",
         "interfaceHelp": "The one Baskul uses (Ethernet rather than Wi-Fi, for example).",
         "interfaceAuto": "Automatic",
-        "interfaceMissing": "{name} (not found)"
+        "interfaceMissing": "{name} (not found)",
+        "pictureSearching": "Waiting…",
+        "title": "Connection"
       },
       "switching": {
         "goToSecondary": "Go to the last controlled computer",
@@ -273,7 +277,9 @@
         "lock": "Lock the cursor",
         "lockHelp": "Locks or unlocks the cursor on the screen where it is.",
         "next": "Next computer",
-        "nextHelp": "Moves to the next computer: the main one, then the controlled ones in layout order."
+        "nextHelp": "Moves to the next computer: the main one, then the controlled ones in layout order.",
+        "hotkeysTitle": "Keyboard shortcuts",
+        "edgesTitle": "Screen edges"
       },
       "position": {
         "aria": "Side for new computers",
@@ -315,7 +321,12 @@
         "sideButtons": "Side buttons (4 and 5)",
         "sideButtonsHelp": "Buttons for Chrome, Firefox, VS Code… “Swipe” gesture for Safari, Finder, Xcode…",
         "buttons": "Buttons",
-        "swipe": "Swipe gesture"
+        "swipe": "Swipe gesture",
+        "pictureHand": "Your hand",
+        "pictureCursor": "The cursor on this machine",
+        "moving": "Movement",
+        "buttonsTitle": "Buttons and games",
+        "wheel": "Wheel"
       },
       "keyboard": {
         "mediaKeys": "Media keys",
@@ -325,7 +336,8 @@
         "secondaryMachine": "Last controlled",
         "remap": "Key remapping",
         "remapHelp": "[keyboard.remap] section of the configuration file.",
-        "rules": "No rules | {n} rule | {n} rules"
+        "rules": "No rules | {n} rule | {n} rules",
+        "keys": "Special keys"
       },
       "clipboard": {
         "share": "Share the clipboard",
@@ -339,7 +351,12 @@
         "files": "Files and folders",
         "filesHelp": "Copied in the Finder or Explorer, they are copied to the computer where you paste them.",
         "maxSizeHelp": "Images are sent in their original format (PNG, JPEG, GIF…).",
-        "maxFiles": "Maximum size of files"
+        "maxFiles": "Maximum size of files",
+        "pictureText": "Text",
+        "picturePasswords": "Passwords",
+        "pictureHelp": "Click an item: when shared, it moves to the other screen.",
+        "limits": "Limits",
+        "what": "What is shared"
       },
       "interface": {
         "theme": "Theme",
@@ -367,12 +384,14 @@
         "backgroundRipple": "Ripple",
         "tuningHelp": "Trial setting: local to this window, applied right away.",
         "tuningSpeed": "Background speed",
-        "tuningOpacity": "Frame opacity",
-        "tuningBlur": "Blur under the frame",
+        "tuningOpacity": "Panel opacity",
+        "tuningBlur": "Blur under the panels",
         "tuningSpacing": "Grid spacing",
         "tuningReset": "Reset trial values",
         "valuePercent": "{value}%",
-        "valuePx": "{value} px"
+        "valuePx": "{value} px",
+        "windowTitle": "Window",
+        "systemTitle": "In the system"
       },
       "arrival": {
         "label": "Pointer arrival point",
@@ -406,7 +425,9 @@
         "commands": "Commands",
         "commandsHelp": "For other apps (Keyboard Maestro, Shortcuts, AutoHotkey…): the keyboard and mouse move to a computer by name, or to this one (here). Add --at 0.5,0.5 to place the pointer at a point on the screen, and --no-bubble to skip the arrival bubble. “status” shows Baskul's state. “Copy” gives the full command, with Baskul's path:",
         "updates": "Automatic updates",
-        "updatesHelp": "Looks for new versions and downloads them; a restart installs them."
+        "updatesHelp": "Looks for new versions and downloads them; a restart installs them.",
+        "maintenance": "Baskul",
+        "files": "Files"
       },
       "linuxNotice": "On Linux, Baskul does not share the keyboard and mouse yet: these settings have no effect here.",
       "layout": {
@@ -422,7 +443,8 @@
         "remove": "Remove from the layout",
         "hotkey": "Shortcut to go there",
         "hotkeyHelp": "The keyboard and mouse move straight to this computer.",
-        "isolated": "“{names}” touches no other computer: only a shortcut leads there. | “{names}” touch no other computer: only shortcuts lead there."
+        "isolated": "“{names}” touches no other computer: only a shortcut leads there. | “{names}” touch no other computer: only shortcuts lead there.",
+        "newSeat": "Next machine"
       },
       "pause": {
         "label": "Programs that pause edges",
@@ -430,7 +452,13 @@
         "placeholder": "Add",
         "addForeground": "Add \"{name}\"",
         "addForegroundHint": "Last program used"
-      }
+      },
+      "welcomeRoleTitle": "Choose the role",
+      "welcomeRole": "The main machine has the keyboard and mouse; the others are controlled.",
+      "welcomeSecretTitle": "Share the secret",
+      "welcomeSecret": "The same on every machine. A code shown on the main machine's home page also passes it on.",
+      "welcomeSaveTitle": "Save",
+      "welcomeSave": "Baskul restarts and finds the other machines on the local network."
     },
     "log": {
       "title": "Latest lines",
@@ -532,7 +560,7 @@
       "title": "Network",
       "summary": "average {average} ms · peak {max} ms",
       "ms": "{ms} ms",
-      "help": "Round-trip time with each computer, measured every two seconds over the last three minutes. Above 30 ms the cursor may feel laggy: an Ethernet cable helps, or another network adapter (Connection tab)."
+      "help": "Round trip measured every two seconds. Above 30 ms, the cursor may feel late: an Ethernet cable helps, or another network card (This machine page)."
     },
     "pairing": {
       "primaryText": "On the other computer, install Baskul as a controlled computer, then enter the code shown here: it receives the shared secret and connects.",
@@ -543,7 +571,8 @@
       "secondaryText": "On the main computer, open Home then \"Show a code\", and enter it here.",
       "addressPlaceholder": "Main computer address (192.168.1.20)",
       "join": "Join",
-      "joined": "Secret received from \"{name}\""
+      "joined": "Secret received from \"{name}\"",
+      "joinTitle": "Join the main machine"
     }
   }
 }

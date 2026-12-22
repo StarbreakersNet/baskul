@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import fr from "@locales/fr.json";
-import { describeActivity, groupByDay } from "@/utils/activity";
+import { describeActivity, groupByDay, switchesSince } from "@/utils/activity";
 import type { ActivityEvent, ActivityKind } from "@/types/Activity";
 
 const KINDS: ActivityKind[] = [
@@ -55,5 +55,15 @@ describe("activité récente", () => {
       event("started", { id: 1, at: day - 24 * hour, until: day - 24 * hour }),
     ]);
     expect(days.map(group => group.events.map(e => e.id))).toEqual([[3, 2], [1]]);
+  });
+
+  it("compte les bascules, suites comprises, depuis une date", () => {
+    const events = [
+      event("switchedTo", { at: 300 }),
+      event("switchedHere", { at: 200, count: 14 }),
+      event("connected", { at: 200 }),
+      event("switchedTo", { at: 50 }),
+    ];
+    expect(switchesSince(events, 100)).toBe(15);
   });
 });

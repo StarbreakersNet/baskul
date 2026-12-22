@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
-import HFlex from "@/components/c/hFlex.vue";
 import HTag from "@/components/c/hTag.vue";
 import HText from "@/components/c/hText.vue";
 import ExpandTransition from "@/components/ExpandTransition.vue";
+import SceneScreen from "@/components/scene/SceneScreen.vue";
 import type { MachineUpdate } from "@/types/Update";
 
 const { machines, isStopped = false } = defineProps<{
@@ -31,6 +31,17 @@ function tagType(machine: MachineUpdate) {
   return hasStopped(machine) ? "default" : TAG_TYPES[machine.step];
 }
 
+/** L'écran se remplit avec le téléchargement */
+function fillOf(machine: MachineUpdate) {
+  if (hasStopped(machine) || machine.step === "failed" || machine.step === "manual") {
+    return 0;
+  }
+  if (machine.step === "preparing") {
+    return machine.total ? machine.done / machine.total : 0;
+  }
+  return 1;
+}
+
 function label(machine: MachineUpdate) {
   if (hasStopped(machine)) {
     return t("update.all.stopped");
@@ -45,25 +56,68 @@ function label(machine: MachineUpdate) {
 </script>
 
 <template>
-  <expand-transition group>
-    <div v-for="machine in machines" :key="machine.name" class="machine-updates-row">
-      <h-flex align="center" :size="8">
-        <h-text strong>{{ machine.name }}</h-text>
-        <h-tag :bordered="false" round size="small" :type="tagType(machine)">
-          {{ label(machine) }}
-        </h-tag>
-      </h-flex>
-      <expand-transition>
-        <h-text v-if="machine.step === 'failed'" class="small-text break-all" depth="3" tag="div">
-          {{ machine.message }}
-        </h-text>
-      </expand-transition>
+  <expand-transition>
+    <div v-if="machines.length">
+      <div class="machine-updates">
+        <div v-for="machine in machines" :key="machine.name" class="machine-update">
+          <scene-screen
+            :class="[
+              'machine-update-screen',
+              { 'machine-update-screen--busy': machine.step === 'installing' },
+            ]"
+            :fill="fillOf(machine)"
+            :is-offline="machine.step === 'failed' || hasStopped(machine)" />
+          <h-text class="machine-update-name" strong>{{ machine.name }}</h-text>
+          <h-tag :bordered="false" round size="small" :type="tagType(machine)">
+            {{ label(machine) }}
+          </h-tag>
+          <h-text v-if="machine.step === 'failed'" class="small-text break-all" depth="3">
+            {{ machine.message }}
+          </h-text>
+        </div>
+      </div>
     </div>
   </expand-transition>
 </template>
 
 <style lang="scss" scoped>
-.machine-updates-row {
-  padding-top: 8px;
+.machine-updates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 18px;
+  padding-top: 14px;
+}
+
+.machine-update {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  align-items: flex-start;
+  max-width: 180px;
+}
+
+.machine-update-screen {
+  width: 132px;
+  height: 82px;
+}
+
+.machine-update-screen--busy {
+  animation: machine-update-pulse 1.4s ease-in-out infinite;
+}
+
+.machine-update-name {
+  margin-top: 3px;
+}
+
+@keyframes machine-update-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .machine-update-screen--busy {
+    animation: none;
+  }
 }
 </style>

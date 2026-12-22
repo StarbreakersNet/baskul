@@ -39,6 +39,11 @@ export function withAlpha(color: string, alpha: number) {
   return alpha >= 1 ? color : rgbaString(parseColor(color), alpha);
 }
 
+export function isDarkColor(color: string) {
+  const [r, g, b] = parseColor(color);
+  return r + g + b < 384;
+}
+
 function toLinear(channel: number) {
   const value = channel / 255;
   return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;

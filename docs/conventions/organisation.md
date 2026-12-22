@@ -6,16 +6,16 @@ Les règles marquées **`lint`** sont vérifiées par `yarn lint`.
 
 | Dossier | Contenu | Nommage |
 |---|---|---|
-| `App.vue`, `AppLayout.vue` | `App.vue` : providers Naive UI (thème, langue, messages, dialogues). `AppLayout.vue` : cadre de la fenêtre (menu latéral, en-tête, pied de page) | |
+| `App.vue`, `AppLayout.vue` | `App.vue` : providers Naive UI (thème, langue, messages, dialogues). `AppLayout.vue` : cadre de la fenêtre (menu latéral, titre de la page, barre d'enregistrement) | |
 | `components/c/` | Wrappers des composants Naive UI, réduits au minimum : seulement ce qu'ils ajoutent ou modifient ([voir wrappers.md](wrappers.md)). Aucune logique métier | `hXxx.vue`, importé `HXxx`, utilisé `<h-xxx>` |
-| `components/` | Composants de l'application ; `components/settings/` pour les sections des réglages | PascalCase, au moins deux mots : `SettingRow.vue`, `ConnectionSection.vue` |
+| `components/` | Composants de l'application ; `components/settings/` pour les pages de réglages et leurs dessins, `components/scene/` pour les pièces communes aux dessins (écran, curseur, fond de scène) | PascalCase, au moins deux mots : `SettingRow.vue`, `ConnectionSection.vue` |
 | `views/` | Pages routées | `XxxView.vue` |
 | `stores/` | Stores Pinia, seuls à appeler Baskul | `status.ts` → `useStatusStore()`, id `"status"` |
 | `composables/` | Fonctions `useXxx()` liées à l'application en cours : état, service (messages), réactivité ou cycle de vie de Vue | `useXxx.ts` |
 | `utils/` | Fonctions et constantes TypeScript indépendantes de l'application en cours (calculs, formats, constantes), clients (`daemonClient`, traductions). Un fichier par sujet | camelCase, au nom du sujet : `hotkey.ts`, jamais `utils.ts` ni `helpers.ts` |
 | `types/` | Types partagés, un fichier par sujet ; `types/components/` pour les types publics des composants (`HLogInst`) | PascalCase : `Daemon.ts` |
 | `models/` | Données statiques et leur type, s'il en faut. Pas de fonction : elles vont dans `utils/` **`lint`** | PascalCase, au nom du type. Constantes en UPPER_SNAKE_CASE **`lint`** |
-| `assets/` | Styles globaux (`variables.scss`, `main.scss`), logo | |
+| `assets/` | Styles globaux (`variables.scss`, `main.scss`), logo et nom | |
 | `mocks/` | Faux backend pour `yarn dev:mock` (le front seul dans un navigateur), chargé par `main.ts` dans ce mode seulement et absent du build | camelCase : `tauri.ts` |
 | `router/` | Routes | |
 

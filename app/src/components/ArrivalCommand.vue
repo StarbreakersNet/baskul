@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { IconPointer } from "@tabler/icons-vue";
 import { useI18n } from "vue-i18n";
 import HButton from "@/components/c/hButton.vue";
 import HFlex from "@/components/c/hFlex.vue";
@@ -56,10 +55,7 @@ watch(command, () => {
 </script>
 
 <template>
-  <setting-row
-    :icon="IconPointer"
-    :help="$t('settings.arrival.help')"
-    :label="$t('settings.arrival.label')">
+  <setting-row :help="$t('settings.arrival.help')" :label="$t('settings.arrival.label')">
     <div class="arrival-command">
       <h-flex align="center" :size="8" :wrap="false">
         <h-input
@@ -92,7 +88,8 @@ watch(command, () => {
 
 <style lang="scss" scoped>
 .arrival-command {
-  width: 100%;
+  width: 400px;
+  max-width: 100%;
 }
 
 .arrival-command-outcome {

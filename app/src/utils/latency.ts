@@ -51,6 +51,11 @@ export function sparklinePoints(samples: LatencySample[], width: number, height:
     .join(" ");
 }
 
-export function formatMs(ms: number) {
-  return ms < 10 ? ms.toFixed(1) : Math.round(ms).toString();
+/** `locale` : pour le séparateur décimal ("6,2") */
+export function formatMs(ms: number, locale = "en") {
+  const digits = ms < 10 ? 1 : 0;
+  return new Intl.NumberFormat(locale, {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(ms);
 }

@@ -300,6 +300,7 @@ name = "baskul"
 version = "0.11.0"
 dependencies = [
  "baskul-desktop",
+ "gtk",
  "libc",
  "log",
  "serde",

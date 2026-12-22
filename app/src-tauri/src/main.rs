@@ -215,6 +215,21 @@ fn launch_options() -> Value {
     json!({ "welcome": WELCOME.swap(false, Ordering::AcqRel) })
 }
 
+/// Boutons de fenêtre du bureau Linux (GNOME, KDE…) : `gauche:droite`, comme `close:minimize,maximize`.
+/// Commande synchrone : elle s'exécute sur le thread principal, le seul où GTK répond.
+#[cfg(target_os = "linux")]
+#[tauri::command]
+fn window_button_layout() -> Option<String> {
+    use gtk::prelude::GtkSettingsExt;
+    gtk::Settings::default()?.gtk_decoration_layout().map(Into::into)
+}
+
+#[cfg(not(target_os = "linux"))]
+#[tauri::command]
+fn window_button_layout() -> Option<String> {
+    None
+}
+
 /// Ouvre la fenêtre de réglages, ou la met au premier plan. Appelable depuis
 /// n'importe quel thread (menu de l'icône, API…).
 fn show_settings(app: &AppHandle, welcome: bool) {
@@ -232,7 +247,10 @@ fn show_settings(app: &AppHandle, welcome: bool) {
                 log::error!("fenêtre de réglages absente de la configuration de l'app");
                 return;
             };
-            match WebviewWindowBuilder::from_config(&handle, &config).and_then(|b| b.build()) {
+            // La fenêtre dessine sa barre et ses boutons, sauf sur macOS où ceux du système restent
+            let built = WebviewWindowBuilder::from_config(&handle, &config)
+                .and_then(|b| b.decorations(cfg!(target_os = "macos")).build());
+            match built {
                 Ok(w) => {
                     let _ = w.show();
                     let _ = w.set_focus();
@@ -355,7 +373,8 @@ fn main() {
             test_arrival_command,
             update_action,
             start_daemon,
-            launch_options
+            launch_options,
+            window_button_layout
         ])
         .build(tauri::generate_context!())
         .unwrap_or_else(|e| platform::fatal(&format!("démarrage de l'interface impossible : {e}")));
