@@ -20,6 +20,8 @@ declare module "vue-router" {
     needsDaemon: boolean;
     /** Réglages propres à ce rôle */
     role?: Role;
+    /** La page tient dans la fenêtre : elle ne défile pas, son contenu si */
+    isFilled?: boolean;
   }
 }
 
@@ -87,7 +89,7 @@ export const router = createRouter({
       path: "/journal",
       name: "log",
       component: LogView,
-      meta: { title: "nav.log", needsDaemon: true },
+      meta: { title: "nav.log", needsDaemon: true, isFilled: true },
     },
     {
       path: "/a-propos",

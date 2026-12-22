@@ -88,12 +88,15 @@ async function refresh() {
 }
 
 function startRefreshing() {
-  clearInterval(refreshTimer);
+  stopRefreshing();
+  window.addEventListener("resize", scrollToEnd);
+  void scrollToEnd();
   void refresh();
   refreshTimer = setInterval(refresh, REFRESH_MS);
 }
 
 function stopRefreshing() {
+  window.removeEventListener("resize", scrollToEnd);
   clearInterval(refreshTimer);
 }
 
@@ -109,7 +112,7 @@ onBeforeUnmount(stopRefreshing);
 </script>
 
 <template>
-  <h-card size="small" :title="$t('log.title')">
+  <h-card is-filled size="small" :title="$t('log.title')">
     <template #header-extra>
       <h-flex align="center" :size="12">
         <h-flex align="center" :size="6">
@@ -155,10 +158,10 @@ onBeforeUnmount(stopRefreshing);
         v-else
         ref="logRef"
         :hljs="logHighlighter"
+        is-filled
         :language="LOG_LANGUAGE"
         :loading="!logStore.isLoaded"
         :log="visibleText"
-        :rows="24"
         trim />
     </transition>
 
@@ -206,7 +209,7 @@ onBeforeUnmount(stopRefreshing);
 }
 
 .log-empty {
-  padding: 48px 0;
+  margin: auto;
 }
 
 .log-path {

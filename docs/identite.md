@@ -97,6 +97,7 @@ Structure de `AppLayout.vue` : un `h-layout` avec la barre latérale (`SideMenu.
 
 - Barre latérale : 204 px, ou 64 px avec les icônes seules, au choix ou quand la fenêtre fait 820 px ou moins.
 - Contenu : 1080 px de large au plus, centré.
+- Journal : la page tient dans la fenêtre et seules les lignes défilent (`meta.isFilled` de la route, `is-filled` de `h-card` et de `h-log`).
 
 | | Valeur | Où |
 |---|---|---|

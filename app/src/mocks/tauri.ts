@@ -306,10 +306,12 @@ const LOG_SAMPLE: [string, string][] = [
   ["ERROR", "[baskul::net] pc-salon : connexion perdue, nouvelle tentative"],
   ["INFO ", "[baskul::net] pc-salon : connexion rétablie en 2 s"],
 ];
+const LOG_LINES = LOG_SAMPLE.concat(...Array.from({ length: 6 }, () => LOG_SAMPLE.slice(4)));
+const LOG_END = Date.now();
 
 function logTail(): LogTail {
-  const text = LOG_SAMPLE.map(([level, line], index) => {
-    const time = new Date(Date.now() - (LOG_SAMPLE.length - index) * 47_000);
+  const text = LOG_LINES.map(([level, line], index) => {
+    const time = new Date(LOG_END - (LOG_LINES.length - index) * 47_000);
     return `${time.toISOString().replace("T", " ").slice(0, 23)} ${level} ${line}`;
   }).join("\n");
   return { path: "/home/moi/.local/state/baskul/baskul.log", text };

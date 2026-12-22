@@ -194,7 +194,14 @@ onMounted(async () => {
       </header>
 
       <h-layout-content ref="contentRef" class="app-content" :native-scrollbar="false">
-        <div class="app-page">
+        <div
+          :class="[
+            'app-page',
+            {
+              'app-page--filled': route.meta.isFilled,
+              'app-page--save-bar': settings.isDirty,
+            },
+          ]">
           <update-banner v-if="!isWaitingForDaemon" />
           <transition mode="out-in" name="fade">
             <div v-if="isWaitingForDaemon && !isLoading" class="app-offline">
@@ -210,7 +217,7 @@ onMounted(async () => {
                 {{ $t("layout.start") }}
               </h-button>
             </div>
-            <div v-else-if="!isWaitingForDaemon">
+            <div v-else-if="!isWaitingForDaemon" class="app-view">
               <!-- Sortie de durée nulle : sinon Vue attendrait la fin des transitions propres aux composants -->
               <router-view v-slot="{ Component }">
                 <transition :duration="{ enter: 320, leave: 0 }" mode="out-in" name="page">
@@ -323,6 +330,24 @@ $gap: variables.$panel-gap;
   max-width: 1080px;
   margin: 0 auto;
   padding: $gap $gap 84px 0;
+}
+
+// Hauteur de la zone sous l'en-tête : `height: 100%` ne marche pas dans le contenu de NScrollbar
+.app-page--filled {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - #{$gap + variables.$bar-height});
+  padding-bottom: $gap;
+  transition: padding-bottom 0.25s ease;
+
+  .app-view {
+    flex: 1;
+    min-height: 0;
+  }
+
+  &.app-page--save-bar {
+    padding-bottom: 84px;
+  }
 }
 
 .app-offline {
