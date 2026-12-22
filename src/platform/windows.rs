@@ -2409,6 +2409,7 @@ pub fn run(settings: Settings, config_path: PathBuf, args: Args) -> ! {
                 media_keys: settings.media_keys,
                 mirror_activity: settings.mirror_activity,
                 has_arrival_command: settings.arrival_command.is_some(),
+                arrival_hides_bubble: settings.arrival_hides_bubble,
             };
             // Le crochet clavier peut relever les raccourcis pour les réglages.
             crate::capture::set_supported(true);

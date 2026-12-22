@@ -140,6 +140,8 @@ pub struct PrimaryOptions {
     pub mirror_activity: bool,
     /// Une commande choisit où le curseur arrive ici (voir `arrival.rs`).
     pub has_arrival_command: bool,
+    /// Sans bulle quand cette commande a placé le curseur.
+    pub arrival_hides_bubble: bool,
 }
 
 /// Services fournis par la plateforme.
@@ -935,7 +937,7 @@ impl PrimaryCore {
         if let Some(p) = p {
             host.move_cursor(p);
         }
-        if arrival.bubble {
+        if arrival.bubble && !(p.is_some() && self.opts.arrival_hides_bubble) {
             host.arrived(p.unwrap_or_else(|| host.cursor()));
         }
     }
@@ -1122,6 +1124,7 @@ mod tests {
             media_keys: MediaKeys::Cursor,
             mirror_activity: true,
             has_arrival_command: false,
+            arrival_hides_bubble: false,
         });
         let mut host = FakeHost {
             layout: Layout::new(vec![Rect::new(0, 0, 1920, 1080)]),
@@ -1817,6 +1820,22 @@ mod tests {
             core.peer_event(&mut host, PeerEvent::Located { ticket, at });
             assert_eq!((host.moved_to, host.arrivals), (None, 1));
         }
+    }
+
+    #[test]
+    fn bubble_may_be_hidden_when_the_command_answers() {
+        let answers = [(spot(0.5, 0.5, None), 0), (None, 1), (spot(0.5, 0.5, Some("débranché")), 1)];
+        for (at, bubbles) in answers {
+            let (mut core, mut host, ticket) = returning();
+            core.opts.arrival_hides_bubble = true;
+            core.peer_event(&mut host, PeerEvent::Located { ticket, at });
+            assert_eq!(host.arrivals, bubbles);
+        }
+        // Un clic met fin à l'attente : le curseur est à sa dernière position.
+        let (mut core, mut host, _) = returning();
+        core.opts.arrival_hides_bubble = true;
+        core.button(&mut host, MouseButton::Left, true);
+        assert_eq!(host.arrivals, 1);
     }
 
     #[test]

@@ -397,6 +397,8 @@
         "label": "Pointer arrival point",
         "help": "Optional: a command that runs when the keyboard and mouse arrive on this computer through a shortcut, the menu or “baskul switch”. It receives the position the pointer just left and answers where to put it, within 300 ms. Without an answer, the pointer goes back to its last position. The format is in the README.",
         "placeholder": "No command",
+        "hideBubble": "No bubble when the command places the pointer",
+        "hideBubbleHelp": "The arrival bubble still appears if the command gives no point, or when you arrive through a screen edge.",
         "test": "Try it",
         "testHint": "Runs the command as if the pointer had just left the center of another computer's screen",
         "spot": "Answered in {ms} ms: {x} across and {y} down the main screen.",

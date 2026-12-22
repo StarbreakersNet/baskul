@@ -203,6 +203,8 @@ pub struct ArrivalCfg {
     /// Commande qui choisit où le curseur arrive sur cette machine, lancée par
     /// le shell (voir `arrival.rs`) ; vide : dernière position.
     pub command: String,
+    /// Sans bulle d'arrivée quand la commande a placé le curseur.
+    pub hide_bubble: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -502,6 +504,8 @@ pub struct Settings {
     pub mirror_activity: bool,
     /// Commande lancée quand le clavier et la souris arrivent ici.
     pub arrival_command: Option<String>,
+    /// Sans bulle d'arrivée quand cette commande a placé le curseur.
+    pub arrival_hides_bubble: bool,
     pub check_updates: bool,
     pub switch_hotkey: Option<Hotkey>,
     pub return_hotkey: Option<Hotkey>,
@@ -602,6 +606,7 @@ impl Config {
             clipboard: self.clipboard.clone(),
             mirror_activity: self.activity.mirror,
             arrival_command: Some(self.arrival.command.trim().to_string()).filter(|c| !c.is_empty()),
+            arrival_hides_bubble: self.arrival.hide_bubble,
             check_updates: self.updates.check,
             switch_hotkey,
             return_hotkey,
@@ -1066,6 +1071,9 @@ mirror = true
 # sa dernière position. Le format complet est dans le README. Exemple :
 #   command = '/usr/local/bin/ou-poser "$BASKUL_FROM" "$BASKUL_FROM_X,$BASKUL_FROM_Y"'
 command = ""
+# Sans bulle d'arrivée quand cette commande a placé le curseur. Sans réponse
+# utilisable, la bulle s'affiche comme d'habitude.
+hide_bubble = false
 
 [hotkeys]
 # Format : modificateurs (Ctrl, Shift, Alt, Win / Cmd) puis une touche,

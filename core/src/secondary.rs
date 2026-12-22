@@ -138,6 +138,8 @@ pub struct SecondaryCore {
     last_move: Option<Instant>,
     /// Une commande choisit où le curseur arrive (voir `arrival.rs`).
     has_arrival_command: bool,
+    /// Sans bulle quand cette commande a placé le curseur.
+    arrival_hides_bubble: bool,
     /// Machine quittée, annoncée juste avant un `Jump`.
     departure: Option<Departure>,
     /// La machine est déjà pilotée, mais son curseur, masqué, attend de savoir
@@ -162,6 +164,7 @@ impl SecondaryCore {
             layout_at: None,
             last_move: None,
             has_arrival_command: false,
+            arrival_hides_bubble: false,
             departure: None,
             arrival: None,
             lookup: None,
@@ -169,8 +172,8 @@ impl SecondaryCore {
         }
     }
 
-    pub fn with_arrival_command(self) -> SecondaryCore {
-        SecondaryCore { has_arrival_command: true, ..self }
+    pub fn with_arrival_command(self, hides_bubble: bool) -> SecondaryCore {
+        SecondaryCore { has_arrival_command: true, arrival_hides_bubble: hides_bubble, ..self }
     }
 
     /// Question à poser à la commande après un `handle` ; sa réponse revient
@@ -393,7 +396,7 @@ impl SecondaryCore {
         let answer = at.and_then(|spot| self.layout.locate_exactly(&spot, |id| emu.find_display(id)));
         log::debug!("le curseur se pose en {answer:?} (sans réponse : {:?})", self.pos);
         let p = self.layout.moved(answer.unwrap_or(self.pos), arrival.moved);
-        self.place(emu, p, arrival.bubble);
+        self.place(emu, p, arrival.bubble && !(answer.is_some() && self.arrival_hides_bubble));
     }
 
     pub fn disconnected<E: Emulator>(&mut self, emu: &mut E) {
@@ -429,7 +432,7 @@ mod tests {
     /// rejointe par raccourci depuis "Bureau".
     fn arriving(at: Option<Spot>) -> (SecondaryCore, FakeEmu) {
         let mut emu = FakeEmu { cursor: Some(Point::new(800, 200)), ..Default::default() };
-        let mut core = SecondaryCore::new(1.0, BTreeMap::new()).with_arrival_command();
+        let mut core = SecondaryCore::new(1.0, BTreeMap::new()).with_arrival_command(false);
         core.handle(&mut emu, Message::Departure { machine: "Bureau".into(), at });
         core.handle(&mut emu, jump(vec![Edge::Left]));
         (core, emu)
@@ -688,6 +691,23 @@ mod tests {
     }
 
     #[test]
+    fn bubble_may_be_hidden_when_the_command_answers() {
+        let answers = [(Some(spot(0.5, 0.5, None)), 0), (None, 1), (Some(spot(0.5, 0.5, Some("débranché"))), 1)];
+        for (at, bubbles) in answers {
+            let (mut core, mut emu) = arriving(None);
+            core.arrival_hides_bubble = true;
+            let ticket = core.take_lookup().unwrap().ticket;
+            core.located(&mut emu, ticket, at);
+            assert_eq!((emu.moves.len(), emu.arrivals), (1, bubbles));
+        }
+        // Un clic met fin à l'attente : le curseur est à sa dernière position.
+        let (mut core, mut emu) = arriving(None);
+        core.arrival_hides_bubble = true;
+        core.handle(&mut emu, Message::Button { button: MouseButton::Left, down: true });
+        assert_eq!(emu.arrivals, 1);
+    }
+
+    #[test]
     fn click_or_wheel_ends_the_wait() {
         let click = Message::Button { button: MouseButton::Left, down: true };
         for msg in [click, Message::Wheel { dx: 0, dy: 120 }] {
@@ -723,7 +743,7 @@ mod tests {
         let at = Landing { at: Some(spot(0.5, 0.5, None)), bubble: true };
         let enter = Message::Enter { edge: Edge::Left, ratio: 0.5, exits: vec![] };
         let mut emu = FakeEmu::default();
-        let mut core = SecondaryCore::new(1.0, BTreeMap::new()).with_arrival_command();
+        let mut core = SecondaryCore::new(1.0, BTreeMap::new()).with_arrival_command(false);
         // Par un bord, à un point demandé, ou à la reconnexion (sans `Departure`).
         core.handle(&mut emu, departure());
         core.handle(&mut emu, enter);

@@ -140,6 +140,9 @@ mirror = true
 # sa dernière position. Le format complet est dans le README. Exemple :
 #   command = '/usr/local/bin/ou-poser "$BASKUL_FROM" "$BASKUL_FROM_X,$BASKUL_FROM_Y"'
 command = ""
+# Sans bulle d'arrivée quand cette commande a placé le curseur. Sans réponse
+# utilisable, la bulle s'affiche comme d'habitude.
+hide_bubble = false
 
 [hotkeys]
 # Format : modificateurs (Ctrl, Shift, Alt, Win / Cmd) puis une touche,

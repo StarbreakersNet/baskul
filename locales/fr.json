@@ -397,6 +397,8 @@
         "label": "Point d'arrivée du curseur",
         "help": "Facultatif : une commande lancée quand le clavier et la souris arrivent sur cette machine par un raccourci, le menu ou \"baskul switch\". Elle reçoit la position que le curseur vient de quitter et répond où le poser, en 300 ms au plus. Sans réponse, il reprend sa dernière position. Le format est dans le README.",
         "placeholder": "Aucune commande",
+        "hideBubble": "Sans bulle quand la commande place le curseur",
+        "hideBubbleHelp": "La bulle d'arrivée s'affiche encore si la commande ne donne pas de point, ou si vous arrivez par un bord de l'écran.",
         "test": "Essayer",
         "testHint": "Lance la commande comme si le curseur venait de quitter le centre de l'écran d'une autre machine",
         "spot": "Réponse en {ms} ms : à {x} de la largeur et {y} de la hauteur de l'écran principal.",

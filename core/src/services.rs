@@ -314,7 +314,7 @@ pub fn start_secondary<E: Emulator + Send + 'static>(
 ) -> Services {
     let mut core = SecondaryCore::new(settings.mouse_speed, settings.remap.clone());
     if locate.is_some() {
-        core = core.with_arrival_command();
+        core = core.with_arrival_command(settings.arrival_hides_bubble);
     }
     let state = Arc::new(Mutex::new((core, emulator)));
     let state_for_arrival = state.clone();

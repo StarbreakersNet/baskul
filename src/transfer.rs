@@ -84,6 +84,7 @@ mod tests {
         cfg.mouse.speed = 3.0;
         cfg.name = "Principale".into();
         cfg.arrival.command = "/bin/autre-machine".into();
+        cfg.arrival.hide_bubble = true;
         crate::config::write_config(&source, &cfg).unwrap();
         profiles::save_current(&source, "Jeu").unwrap();
 
@@ -97,6 +98,7 @@ mod tests {
         assert_eq!(imported.role, crate::config::RoleCfg::Secondary);
         assert_ne!(imported.name, "Principale");
         assert_eq!(imported.arrival.command, "");
+        assert!(!imported.arrival.hide_bubble);
         assert_eq!(profiles::read(&target).len(), 1);
         assert!(import(&target, &source).is_err());
         let _ = std::fs::remove_dir_all(&dir);
