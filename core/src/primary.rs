@@ -10,13 +10,14 @@
 //! pilotées autour. Le curseur passe d'une machine à sa voisine connectée
 //! par leur bord commun, ou directement par raccourci ou commande.
 
+use crate::arrival::{Lookup, Pending};
 use crate::capture;
 use crate::config::{MachineCfg, MediaKeys, Placement};
 use crate::geometry::{Layout, Point, Rect};
 use crate::hotkey::Hotkey;
 use crate::keymap;
 use crate::net::PeerId;
-use crate::protocol::{Edge, Landing, Message, MouseButton};
+use crate::protocol::{Edge, Landing, Message, MouseButton, Spot};
 use crate::status;
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
@@ -63,6 +64,16 @@ pub enum PeerEvent {
         edge: Edge,
         ratio: f32,
     },
+    /// Position du curseur sur la pilotée quittée (réponse à `ReleaseAll`).
+    LeftAt {
+        id: PeerId,
+        at: Option<Spot>,
+    },
+    /// Réponse de la commande d'arrivée à la question `ticket`.
+    Located {
+        ticket: u64,
+        at: Option<Spot>,
+    },
     /// Fin d'un délai de grâce (voir `RECONNECT_GRACE`) : on vérifie si la
     /// pilotée en cours est revenue.
     GraceOver,
@@ -107,6 +118,8 @@ pub const WAKE_AFTER: Duration = Duration::from_secs(30);
 
 #[derive(Debug, Clone)]
 pub struct PrimaryOptions {
+    /// Nom de cette machine.
+    pub name: String,
     /// Bascule en poussant la souris contre le bord de l'écran.
     pub edge_switching: bool,
     /// Côté de la principale où se place une nouvelle pilotée.
@@ -125,6 +138,8 @@ pub struct PrimaryOptions {
     /// Activité partagée : cette machine reste active tant que l'utilisateur
     /// l'est sur une pilotée.
     pub mirror_activity: bool,
+    /// Une commande choisit où le curseur arrive ici (voir `arrival.rs`).
+    pub has_arrival_command: bool,
 }
 
 /// Services fournis par la plateforme.
@@ -134,6 +149,11 @@ pub trait Host {
     fn cursor(&self) -> Point;
     /// Écran désigné par un identifiant propre au système (voir `Spot`).
     fn find_display(&self, id: &str) -> Option<Rect>;
+    /// Identifiant de l'écran où se trouve `p`, accepté par `find_display`.
+    fn display_id(&self, p: Point) -> Option<String>;
+    /// Pose la question à la commande d'arrivée ; la réponse revient par
+    /// `PeerEvent::Located`.
+    fn locate(&mut self, lookup: Lookup);
     /// Le curseur part sur une pilotée. `at` : position actuelle du curseur.
     /// La plateforme cache le curseur et peut le recentrer, puis appeler
     /// `PrimaryCore::on_warped`.
@@ -194,6 +214,12 @@ pub struct PrimaryCore {
     peer_active_at: Option<Instant>,
     /// Dernière activité de cette machine : entrée locale, ou signal donné.
     local_active_at: Option<Instant>,
+    /// Pilotée quittée, dont la position du curseur est attendue.
+    leaving: Option<PeerId>,
+    /// Le curseur est revenu à sa dernière position, en attendant la réponse
+    /// de la commande d'arrivée.
+    arrival: Option<Pending>,
+    arrivals: u64,
 }
 
 impl PrimaryCore {
@@ -214,6 +240,9 @@ impl PrimaryCore {
             grace_until: None,
             peer_active_at: None,
             local_active_at: None,
+            leaving: None,
+            arrival: None,
+            arrivals: 0,
         }
     }
 
@@ -412,6 +441,9 @@ impl PrimaryCore {
         if cur != next {
             self.user_input(host);
         }
+        if let Some(arrival) = &mut self.arrival {
+            arrival.add_motion(f64::from(next.x - cur.x), f64::from(next.y - cur.y));
+        }
         if self.is_remote()
             || !self.opts.edge_switching
             || self.locked
@@ -444,6 +476,8 @@ impl PrimaryCore {
         self.anchor = cur;
         self.warped_to = None;
         self.moved_logged = false;
+        self.leaving = None;
+        self.arrival = None;
         self.send_to(host, name, msg);
         host.hide_cursor(cur);
         status::set_active_peer(Some(name));
@@ -455,6 +489,7 @@ impl PrimaryCore {
         self.mode = Mode::Remote(name.to_string());
         self.last_client = Some(name.to_string());
         self.grace_until = None;
+        self.leaving = None;
         self.send_to(host, name, msg);
         status::set_active_peer(Some(name));
     }
@@ -528,6 +563,7 @@ impl PrimaryCore {
 
     pub fn button<H: Host>(&mut self, host: &mut H, button: MouseButton, down: bool) -> Decision {
         self.user_input(host);
+        self.land(host, None);
         let i = button.index();
         let target = if down {
             let t = self.button_targets[i].clone().unwrap_or_else(|| self.input_target());
@@ -548,6 +584,7 @@ impl PrimaryCore {
 
     pub fn wheel<H: Host>(&mut self, host: &mut H, dx: i32, dy: i32) -> Decision {
         self.user_input(host);
+        self.land(host, None);
         match self.input_target() {
             Target::Remote(name) => {
                 self.send_to(host, &name, Message::Wheel { dx, dy });
@@ -707,6 +744,12 @@ impl PrimaryCore {
                 }
             }
             PeerEvent::Switch { to, landing } => self.switch_to(host, to, landing),
+            PeerEvent::LeftAt { id, at } => self.left_at(host, id, at),
+            PeerEvent::Located { ticket, at } => {
+                if self.arrival.as_ref().is_some_and(|a| a.is_for(ticket)) {
+                    self.land(host, at);
+                }
+            }
             PeerEvent::UserActive { from } => {
                 self.keep_active(host);
                 self.notify_clients(host, Some(from));
@@ -745,6 +788,7 @@ impl PrimaryCore {
         self.key_targets.clear();
         self.button_targets = Default::default();
         self.pressed.clear();
+        self.arrival = None;
         if self.is_remote() {
             let p = self.exit_point;
             self.go_local(host, p);
@@ -793,6 +837,7 @@ impl PrimaryCore {
             log::info!("retour sur la machine principale");
             self.come_back(host, at, landing.bubble);
         } else if let Some(p) = at {
+            self.arrival = None;
             host.move_cursor(p);
         }
     }
@@ -815,11 +860,17 @@ impl PrimaryCore {
                 // L'ancienne pilotée relâche tout et sait qu'elle n'est
                 // plus pilotée.
                 self.send_to(host, &previous, Message::ReleaseAll);
+                let leaving = self.id_of(&previous);
+                self.send_to(host, name, Message::Departure { machine: previous, at: None });
                 self.hand_over(host, name, Message::Jump { exits, landing });
+                self.leaving = leaving;
             }
             None => {
                 log::info!("passage sur {name:?}");
+                // Relevée avant `hide_cursor`, qui peut recentrer le curseur.
                 let cur = host.cursor();
+                let at = host.layout().spot_at(cur, |p| host.display_id(p));
+                self.send_to(host, name, Message::Departure { machine: self.opts.name.clone(), at });
                 self.go_remote(host, name, cur, Message::Jump { exits, landing });
             }
         }
@@ -835,13 +886,57 @@ impl PrimaryCore {
     /// Retour décidé ici (raccourci, menu, commande) : la pilotée relâche tout
     /// et sait qu'elle n'est plus pilotée (son icône change).
     fn come_back<H: Host>(&mut self, host: &mut H, at: Option<Point>, bubble: bool) {
-        if let Some(name) = self.active_client().map(str::to_string) {
-            self.send_to(host, &name, Message::ReleaseAll);
+        let left = self.active_client().map(str::to_string);
+        if let Some(name) = &left {
+            self.send_to(host, name, Message::ReleaseAll);
         }
         let p = at.unwrap_or(self.exit_point);
         self.go_local(host, p);
-        if bubble {
-            host.arrived(p);
+        match left.filter(|_| at.is_none() && self.opts.has_arrival_command) {
+            Some(name) => self.ask_where_to_land(host, name, bubble),
+            None if bubble => host.arrived(p),
+            None => {}
+        }
+    }
+
+    /// Le clavier et la souris agissent déjà ici : seul le curseur bougera, si
+    /// la commande répond.
+    fn ask_where_to_land<H: Host>(&mut self, host: &mut H, left: String, bubble: bool) {
+        self.leaving = self.id_of(&left);
+        self.arrivals += 1;
+        let (pending, lookup) = Pending::new(self.arrivals, left, bubble);
+        if self.leaving.is_none() {
+            pending.set_position(None);
+        }
+        self.arrival = Some(pending);
+        host.locate(lookup);
+    }
+
+    /// La pilotée quittée donne la position de son curseur : elle sert à la
+    /// commande de la machine d'arrivée, ici ou sur une autre pilotée.
+    fn left_at<H: Host>(&mut self, host: &mut H, id: PeerId, at: Option<Spot>) {
+        if self.leaving != Some(id) {
+            return;
+        }
+        self.leaving = None;
+        if let Some(name) = self.active_client().map(str::to_string) {
+            self.send_to(host, &name, Message::LeftAt { at });
+        } else if let Some(arrival) = &self.arrival {
+            arrival.set_position(at);
+        }
+    }
+
+    /// Fin de l'attente : le curseur va en `at`, ou reste où il est.
+    fn land<H: Host>(&mut self, host: &mut H, at: Option<Spot>) {
+        let Some(arrival) = self.arrival.take() else { return };
+        let answer = at.and_then(|spot| host.layout().locate_exactly(&spot, |id| host.find_display(id)));
+        let p = answer.map(|p| host.layout().moved(p, arrival.moved));
+        log::debug!("point choisi par la commande d'arrivée : {p:?}");
+        if let Some(p) = p {
+            host.move_cursor(p);
+        }
+        if arrival.bubble {
+            host.arrived(p.unwrap_or_else(|| host.cursor()));
         }
     }
 
@@ -941,6 +1036,8 @@ mod tests {
         saved: Option<Vec<MachineCfg>>,
         /// Retours signalés (bulle d'arrivée).
         arrivals: usize,
+        departures: Vec<(PeerId, String, Option<Spot>)>,
+        lookup: Option<Lookup>,
     }
 
     impl FakeHost {
@@ -962,6 +1059,12 @@ mod tests {
         fn find_display(&self, id: &str) -> Option<Rect> {
             (id == "droite").then_some(RIGHT_DISPLAY)
         }
+        fn display_id(&self, _p: Point) -> Option<String> {
+            Some("principal".into())
+        }
+        fn locate(&mut self, lookup: Lookup) {
+            self.lookup = Some(lookup);
+        }
         fn move_cursor(&mut self, pos: Point) {
             self.moved_to = Some(pos);
         }
@@ -974,6 +1077,7 @@ mod tests {
         fn send(&mut self, to: PeerId, msg: Message) {
             match msg {
                 Message::UserActive => self.user_active_sent.push(to),
+                Message::Departure { machine, at } => self.departures.push((to, machine, at)),
                 m => self.sent.push((to, m)),
             }
         }
@@ -1006,6 +1110,7 @@ mod tests {
     /// Une pilotée, "Atelier", à droite de la principale.
     fn setup() -> (PrimaryCore, FakeHost) {
         let mut core = PrimaryCore::new(PrimaryOptions {
+            name: "Bureau".into(),
             edge_switching: true,
             new_client_side: Edge::Right,
             corner: 0,
@@ -1016,6 +1121,7 @@ mod tests {
             lock_hotkey: Hotkey::parse("ScrollLock").unwrap(),
             media_keys: MediaKeys::Cursor,
             mirror_activity: true,
+            has_arrival_command: false,
         });
         let mut host = FakeHost {
             layout: Layout::new(vec![Rect::new(0, 0, 1920, 1080)]),
@@ -1029,6 +1135,8 @@ mod tests {
             woken: 0,
             saved: None,
             arrivals: 0,
+            departures: vec![],
+            lookup: None,
         };
         core.peer_event(&mut host, PeerEvent::Connected { id: ATELIER, name: "Atelier".into() });
         host.sent.clear();
@@ -1643,6 +1751,104 @@ mod tests {
         // "Aller sur la pilotée" : la dernière utilisée.
         press(&mut core, &mut host, &[HID_SHIFT_LEFT, hid_from_name("F12").unwrap()]);
         assert_eq!(core.active_client(), Some("Salon"));
+    }
+
+    /// De retour d'Atelier par raccourci, la commande d'arrivée réglée ici.
+    fn returning() -> (PrimaryCore, FakeHost, u64) {
+        let (mut core, mut host) = setup();
+        core.opts.has_arrival_command = true;
+        core.switch_to(&mut host, Destination::LastClient, Landing::default());
+        core.return_home(&mut host);
+        let ticket = host.lookup.as_ref().unwrap().ticket;
+        (core, host, ticket)
+    }
+
+    fn spot(x: f32, y: f32, display: Option<&str>) -> Option<Spot> {
+        landing(x, y, display, true).at
+    }
+
+    #[test]
+    fn left_position_is_announced_before_the_cursor_is_centered() {
+        let (mut core, mut host) = setup_two();
+        core.switch_to(&mut host, Destination::Client("Atelier".into()), Landing::default());
+        let at = spot(700.5 / 1920.0, 300.5 / 1080.0, Some("principal"));
+        assert_eq!(host.departures, [(ATELIER, "Bureau".to_string(), at)]);
+        // D'une pilotée à l'autre, la position suit quand la première la donne.
+        core.switch_to(&mut host, Destination::Client("Salon".into()), Landing::default());
+        assert_eq!(host.departures[1], (SALON, "Atelier".to_string(), None));
+        let at = spot(0.1, 0.2, None);
+        core.peer_event(&mut host, PeerEvent::LeftAt { id: ATELIER, at: at.clone() });
+        assert_eq!(host.to(SALON), [jump(vec![Edge::Left]), Message::LeftAt { at: at.clone() }]);
+        core.peer_event(&mut host, PeerEvent::LeftAt { id: ATELIER, at });
+        assert_eq!(host.to(SALON).len(), 2);
+    }
+
+    #[test]
+    fn crossing_an_edge_announces_nothing() {
+        let (mut core, mut host) = setup_two();
+        core.opts.has_arrival_command = true;
+        go_remote(&mut core, &mut host);
+        core.peer_event(&mut host, PeerEvent::Leave { id: ATELIER, edge: Edge::Right, ratio: 0.4 });
+        core.peer_event(&mut host, PeerEvent::Leave { id: SALON, edge: Edge::Left, ratio: 0.4 });
+        core.peer_event(&mut host, PeerEvent::Leave { id: ATELIER, edge: Edge::Left, ratio: 0.4 });
+        assert!(!core.is_remote());
+        assert!(host.departures.is_empty() && host.lookup.is_none());
+    }
+
+    #[test]
+    fn command_moves_the_cursor_after_the_return() {
+        let (mut core, mut host, ticket) = returning();
+        // Aussitôt de retour, à la dernière position ; la bulle attend.
+        assert!(!core.is_remote());
+        assert_eq!((host.shown_at, host.moved_to, host.arrivals), (Some(Point::new(700, 300)), None, 0));
+        assert_eq!(core.key(&mut host, KEY_A, true), Decision::Pass);
+        core.local_motion(&mut host, Point::new(700, 300), Point::new(710, 295));
+        core.peer_event(&mut host, PeerEvent::Located { ticket, at: spot(0.5, 0.5, None) });
+        assert_eq!((host.moved_to, host.arrivals), (Some(Point::new(970, 535)), 1));
+        host.moved_to = None;
+        core.peer_event(&mut host, PeerEvent::Located { ticket, at: spot(0.0, 0.0, None) });
+        assert_eq!((host.moved_to, host.arrivals), (None, 1));
+    }
+
+    #[test]
+    fn return_keeps_the_last_position_without_an_answer() {
+        for at in [None, spot(0.5, 0.5, Some("débranché"))] {
+            let (mut core, mut host, ticket) = returning();
+            core.peer_event(&mut host, PeerEvent::Located { ticket, at });
+            assert_eq!((host.moved_to, host.arrivals), (None, 1));
+        }
+    }
+
+    #[test]
+    fn click_or_new_switch_forgets_the_answer() {
+        let actions: [fn(&mut PrimaryCore, &mut FakeHost); 4] = [
+            |core, host| assert_eq!(core.button(host, MouseButton::Left, true), Decision::Pass),
+            |core, host| assert_eq!(core.wheel(host, 0, 120), Decision::Pass),
+            |core, host| core.switch_to(host, Destination::LastClient, Landing::default()),
+            |core, host| core.reset(host),
+        ];
+        for action in actions {
+            let (mut core, mut host, ticket) = returning();
+            action(&mut core, &mut host);
+            core.peer_event(&mut host, PeerEvent::Located { ticket, at: spot(0.5, 0.5, None) });
+            assert_eq!(host.moved_to, None);
+        }
+    }
+
+    #[test]
+    fn command_only_runs_on_a_free_return() {
+        let (mut core, mut host) = setup();
+        core.opts.has_arrival_command = true;
+        core.switch_to(&mut host, Destination::LastClient, Landing::default());
+        core.switch_to(&mut host, Destination::Primary, landing(0.5, 0.5, None, true));
+        core.switch_to(&mut host, Destination::LastClient, Landing::default());
+        core.reset(&mut host);
+        core.switch_to(&mut host, Destination::LastClient, Landing::default());
+        core.peer_event(&mut host, PeerEvent::Disconnected { id: ATELIER });
+        expire_grace(&mut core);
+        core.peer_event(&mut host, PeerEvent::GraceOver);
+        assert!(!core.is_remote());
+        assert!(host.lookup.is_none());
     }
 
     #[test]

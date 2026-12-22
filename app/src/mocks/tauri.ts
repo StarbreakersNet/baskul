@@ -8,6 +8,7 @@ import type { InvokeArgs } from "@tauri-apps/api/core";
 import en from "@locales/en.json";
 import fr from "@locales/fr.json";
 import type { ActivityEvent } from "@/types/Activity";
+import type { ArrivalTest } from "@/types/Arrival";
 import type { BaskulConfig, Role } from "@/types/Config";
 import type { CommandError, DaemonInfo, DaemonStatus, LogTail, Peer } from "@/types/Daemon";
 import type { CaptureState } from "@/types/Hotkey";
@@ -111,6 +112,7 @@ function defaultConfig(role: Role): BaskulConfig {
       skip_sensitive: true,
     },
     activity: { mirror: true },
+    arrival: { command: "" },
     hotkeys: {
       switch_to_secondary: "Shift+F12",
       return_to_primary: "Shift+F11",
@@ -354,6 +356,14 @@ function switchTo(state: MockState, to: unknown) {
   return null;
 }
 
+// "echo 0.25,0.6" répond ce point ; toute autre commande n'en donne pas
+function testArrivalCommand(command: unknown): ArrivalTest {
+  const answer = /^echo ([\d.]+),([\d.]+)$/.exec(String(command).trim());
+  return answer
+    ? { result: "spot", x: Number(answer[1]), y: Number(answer[2]), display: null, ms: 12 }
+    : { result: "noAnswer", code: 1 };
+}
+
 function sampleActivity(role: Role): ActivityEvent[] {
   const now = Date.now();
   const minute = 60_000;
@@ -485,6 +495,7 @@ function handle(state: MockState, cmd: string, args: InvokeArgs | undefined): un
     "network_info": () => network(),
     "capture_hotkey": () => capture(state, payload.action),
     "switch_to": () => switchTo(state, payload.to),
+    "test_arrival_command": () => testArrivalCommand(payload.command),
     "update_action": () => updateAction(state, payload.action),
     "start_daemon": () => startDaemon(state),
     "window_button_layout": () => param("buttons"),

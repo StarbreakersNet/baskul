@@ -49,6 +49,8 @@ export interface BaskulConfig {
     skip_sensitive: boolean;
   };
   activity: { mirror: boolean };
+  /** Commande qui choisit où le curseur arrive ; vide : dernière position */
+  arrival: { command: string };
   hotkeys: {
     switch_to_secondary: string;
     return_to_primary: string;

@@ -393,6 +393,20 @@
         "windowTitle": "Fenêtre",
         "systemTitle": "Dans le système"
       },
+      "arrival": {
+        "label": "Point d'arrivée du curseur",
+        "help": "Facultatif : une commande lancée quand le clavier et la souris arrivent sur cette machine par un raccourci, le menu ou \"baskul switch\". Elle reçoit la position que le curseur vient de quitter et répond où le poser, en 300 ms au plus. Sans réponse, il reprend sa dernière position. Le format est dans le README.",
+        "placeholder": "Aucune commande",
+        "test": "Essayer",
+        "testHint": "Lance la commande comme si le curseur venait de quitter le centre de l'écran d'une autre machine",
+        "spot": "Réponse en {ms} ms : à {x} de la largeur et {y} de la hauteur de l'écran principal.",
+        "spotOnDisplay": "Réponse en {ms} ms : à {x} de la largeur et {y} de la hauteur de l'écran {display}.",
+        "unknownDisplay": "L'écran {display} est introuvable sur cette machine : le curseur reprendrait sa dernière position.",
+        "timeout": "Pas de réponse en {ms} ms : la commande a été arrêtée.",
+        "noAnswer": "La commande n'a pas donné de point (code de sortie {code}) : le curseur reprendrait sa dernière position.",
+        "unreadable": "Réponse illisible : \"{output}\" (attendu : X,Y ou X,Y ÉCRAN, entre 0 et 1).",
+        "launchFailed": "La commande n'a pas pu être lancée : {error}"
+      },
       "advanced": {
         "isoSwap": "Touches \"²\" et \"< >\"",
         "isoSwapHelp": "Les claviers européens (ISO) du Mac inversent ces deux touches par rapport à un clavier de PC. \"Auto\" corrige selon le clavier du Mac : à changer seulement si elles restent inversées.",
@@ -534,7 +548,7 @@
     },
     "transfer": {
       "label": "Exporter ou importer",
-      "help": "Un fichier JSON avec les réglages et les profils, pour les reprendre sur une autre machine. À l'import, cette machine garde son rôle, son nom, ses adresses, sa carte réseau et sa grille ; le secret partagé vient du fichier.",
+      "help": "Un fichier JSON avec les réglages et les profils, pour les reprendre sur une autre machine. À l'import, cette machine garde son rôle, son nom, ses adresses, sa carte réseau, sa grille et sa commande d'arrivée ; le secret partagé vient du fichier.",
       "export": "Exporter…",
       "import": "Importer…",
       "exported": "Réglages exportés",

@@ -9,6 +9,7 @@
 //!   `crate::tray` ; ses choix sont exécutés ici, sur le thread principal.
 
 use crate::Args;
+use crate::arrival;
 use crate::config::MachineCfg;
 use crate::config::{IsoSwap, ScrollCfg, ScrollMode, Settings, SideButtonsMode, Smoothness, TrayIcon};
 use crate::gamepad::{self, GamepadWatch};
@@ -25,6 +26,7 @@ use crate::services::{self, ClipboardHooks, Services};
 use crate::smooth;
 use crate::status;
 use crate::tray::{self, Action, IconStyle};
+use baskul_core::arrival::{Lookup, Runner};
 use crossbeam_channel::Receiver;
 use objc2::rc::{Retained, autoreleasepool};
 use objc2::runtime::{AnyObject, NSObject, ProtocolObject};
@@ -447,6 +449,15 @@ fn find_display(id: &str) -> Option<Rect> {
         display.to_string() == id || display_uuid(display).is_some_and(|uuid| uuid.eq_ignore_ascii_case(id))
     };
     active_displays().into_iter().find(|display| is_named(*display)).map(display_rect)
+}
+
+pub fn has_display(id: &str) -> bool {
+    find_display(id).is_some()
+}
+
+/// UUID de l'écran où se trouve `p`.
+fn display_id(p: Point) -> Option<String> {
+    active_displays().into_iter().find(|display| display_rect(*display).contains(p)).and_then(display_uuid)
 }
 
 /// Le Mac utilise-t-il un clavier ISO (claviers européens) ?
@@ -981,6 +992,10 @@ impl Emulator for MacEmulator {
         find_display(id)
     }
 
+    fn display_id(&mut self, p: Point) -> Option<String> {
+        display_id(p)
+    }
+
     fn move_to(&mut self, p: Point, dx: i32, dy: i32) {
         self.activity();
         self.pos = p;
@@ -1134,6 +1149,9 @@ impl Emulator for MacEmulator {
     }
 
     fn wake(&mut self) {
+        if is_screen_covered() {
+            on_main_thread(hide_left_cursor);
+        }
         wake();
     }
 }
@@ -1207,6 +1225,8 @@ fn wake() {
 /// S'arrête dès que le curseur est ailleurs : l'utilisateur est revenu.
 fn follow_wake_path(from: Point, path: &[Point]) {
     const PAUSE: Duration = Duration::from_millis(16);
+    // Le masquage, demandé au thread principal, passe avant.
+    std::thread::sleep(PAUSE * 3);
     let mut last = from;
     for next in path {
         let is_on_path = current_cursor().is_some_and(|p| p == from || path.contains(&p));
@@ -1423,6 +1443,7 @@ struct MacHost {
     layout: Layout,
     layout_at: Instant,
     link: LinkHandle,
+    arrival: Option<Runner>,
     hidden: bool,
     config_path: PathBuf,
 }
@@ -1438,6 +1459,16 @@ impl Host for MacHost {
 
     fn find_display(&self, id: &str) -> Option<Rect> {
         find_display(id)
+    }
+
+    fn display_id(&self, p: Point) -> Option<String> {
+        display_id(p)
+    }
+
+    fn locate(&mut self, lookup: Lookup) {
+        if let Some(arrival) = &self.arrival {
+            arrival.start(lookup);
+        }
     }
 
     fn move_cursor(&mut self, pos: Point) {
@@ -2563,7 +2594,13 @@ pub fn start(settings: Settings, config_path: PathBuf, args: Args) {
                 unsafe { CGRequestPostEventAccess() };
                 status::set_warning(Some(i18n::t("status.needAccessibility")));
             }
-            services::start_secondary(&settings, hooks, MacEmulator::new(&settings), idle_time)
+            services::start_secondary(
+                &settings,
+                hooks,
+                arrival::locate(&settings),
+                MacEmulator::new(&settings),
+                idle_time,
+            )
         }
         Role::Primary => {
             // Source de réveil de la boucle principale pour les événements réseau.
@@ -2588,7 +2625,7 @@ pub fn start(settings: Settings, config_path: PathBuf, args: Args) {
                 PEER_SOURCE.store(src as usize, Ordering::Release);
                 MAIN_LOOP.store(rl as usize, Ordering::Release);
             }
-            let (services, rx) = services::start_primary(&settings, hooks, wake_main);
+            let (services, rx) = services::start_primary(&settings, hooks, arrival::locate(&settings), wake_main);
             let (iso, _) = keyboard_is_iso();
             let iso_active = match settings.iso_swap {
                 IsoSwap::On => true,
@@ -2596,6 +2633,7 @@ pub fn start(settings: Settings, config_path: PathBuf, args: Args) {
                 IsoSwap::Auto => iso,
             };
             let opts = PrimaryOptions {
+                name: settings.name.clone(),
                 edge_switching: settings.edge_switching,
                 new_client_side: settings.secondary_position,
                 corner: settings.corner_size,
@@ -2606,6 +2644,7 @@ pub fn start(settings: Settings, config_path: PathBuf, args: Args) {
                 lock_hotkey: settings.lock_hotkey.clone(),
                 media_keys: settings.media_keys,
                 mirror_activity: settings.mirror_activity,
+                has_arrival_command: settings.arrival_command.is_some(),
             };
             // Le crochet clavier peut relever les raccourcis pour les réglages.
             crate::capture::set_supported(true);
@@ -2616,6 +2655,7 @@ pub fn start(settings: Settings, config_path: PathBuf, args: Args) {
                         layout: displays(),
                         layout_at: Instant::now(),
                         link: services.link.clone(),
+                        arrival: services.arrival.clone(),
                         hidden: false,
                         config_path: config_path.clone(),
                     },

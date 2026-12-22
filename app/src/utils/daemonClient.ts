@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { ActivityEvent } from "@/types/Activity";
+import type { ArrivalTest } from "@/types/Arrival";
 import type { BaskulConfig } from "@/types/Config";
 import type { CommandError, DaemonInfo, DaemonStatus, LogTail } from "@/types/Daemon";
 import type { CaptureState } from "@/types/Hotkey";
@@ -39,6 +40,8 @@ export const daemonClient = {
   network: () => invoke<NetworkInfo>("network_info"),
   /** `to` : "here" ou le nom d'une machine */
   switchTo: (to: string) => invoke("switch_to", { to }),
+  /** Essaie la commande sans l'enregistrer */
+  testArrivalCommand: (command: string) => invoke<ArrivalTest>("test_arrival_command", { command }),
   checkUpdate: () => invoke<UpdateInfo>("update_action", { action: "check" }),
   installUpdate: () => invoke<UpdateInfo>("update_action", { action: "install" }),
   updateAll: () => invoke<UpdateAllInfo>("update_action", { action: "installAll" }),

@@ -187,6 +187,12 @@ async fn switch_to(to: String) -> Result<Value, Error> {
     call("POST", "/api/switch", Some(json!({ "to": to }))).await
 }
 
+/// Essaie la commande d'arrivée telle qu'elle est dans le champ, sans l'enregistrer.
+#[tauri::command]
+async fn test_arrival_command(command: String) -> Result<Value, Error> {
+    call("POST", "/api/arrival/test", Some(json!({ "command": command }))).await
+}
+
 /// Mises à jour : `check` ou `install` (installation puis redémarrage).
 #[tauri::command]
 async fn update_action(action: String) -> Result<Value, Error> {
@@ -364,6 +370,7 @@ fn main() {
             capture_hotkey,
             network_info,
             switch_to,
+            test_arrival_command,
             update_action,
             start_daemon,
             launch_options,

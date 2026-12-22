@@ -6,6 +6,7 @@ import HButton from "@/components/c/hButton.vue";
 import HSelect from "@/components/c/hSelect.vue";
 import HSwitch from "@/components/c/hSwitch.vue";
 import HText from "@/components/c/hText.vue";
+import ArrivalCommand from "@/components/ArrivalCommand.vue";
 import SettingGroup from "@/components/SettingGroup.vue";
 import SettingRow from "@/components/SettingRow.vue";
 import CommandList from "@/components/settings/CommandList.vue";
@@ -101,6 +102,7 @@ const commands = computed(() => {
       <h-text v-if="info?.exe" class="mono break-all help-text advanced-path" depth="3" tag="div">
         {{ info.exe }}
       </h-text>
+      <arrival-command v-model="config.arrival.command" />
     </setting-group>
   </div>
 </template>

@@ -1,5 +1,6 @@
 //! Assemblage commun : réseau + presse-papiers + routage des messages.
 
+use crate::arrival::{Locate, Runner};
 use crate::clipboard::{self, ClipEvent, ClipboardHandle, SystemBackend};
 use crate::config::Settings;
 use crate::crypto;
@@ -149,6 +150,8 @@ impl ClipboardHooks {
 pub struct Services {
     pub link: LinkHandle,
     pub clipboard: ClipboardHandle,
+    /// Machine principale : commande d'arrivée, si elle est réglée.
+    pub arrival: Option<Runner>,
 }
 
 /// Démarre le réseau (avec la découverte automatique) et le presse-papiers.
@@ -227,23 +230,26 @@ pub fn start_services(
     for p in link.peers() {
         clipboard.notify(ClipEvent::Connected { peer: p.id });
     }
-    Services { link, clipboard }
+    Services { link, clipboard, arrival: None }
 }
 
 /// Machine principale : les événements des pilotées arrivent dans le canal
 /// renvoyé ; `wake` réveille le thread de capture pour qu'il les traite.
+/// `locate` : commande d'arrivée, si elle est réglée.
 pub fn start_primary(
     settings: &Settings,
     hooks: ClipboardHooks,
+    locate: Option<Arc<Locate>>,
     wake: impl Fn() + Send + Sync + 'static,
 ) -> (Services, Receiver<PeerEvent>) {
     let (tx, rx) = unbounded::<PeerEvent>();
     let wake = Arc::new(wake);
     let (switch_tx, switch_wake) = (tx.clone(), wake.clone());
+    let (arrival_tx, arrival_wake) = (tx.clone(), wake.clone());
     let name = settings.name.clone();
     let link_cell: Arc<OnceLock<LinkHandle>> = Arc::new(OnceLock::new());
     let link_for_cb = link_cell.clone();
-    let services = start_services(settings, hooks, move |ev| {
+    let mut services = start_services(settings, hooks, move |ev| {
         let pe = match ev {
             LinkEvent::Connected { peer, name, .. } => PeerEvent::Connected { id: peer, name },
             LinkEvent::Disconnected { peer } => {
@@ -268,6 +274,7 @@ pub fn start_primary(
                     Err(_) => return,
                 }
             }
+            LinkEvent::Message { peer, msg: Message::LeftAt { at } } => PeerEvent::LeftAt { id: peer, at },
             LinkEvent::Message { peer, msg: Message::UserActive } => PeerEvent::UserActive { from: peer },
             LinkEvent::Message { msg, .. } => {
                 log::debug!("message ignoré par la machine principale : {msg:?}");
@@ -285,19 +292,40 @@ pub fn start_primary(
         switch_wake();
         Ok(())
     });
+    services.arrival = locate.map(|locate| {
+        Runner::new(locate, move |ticket, at| {
+            let _ = arrival_tx.send(PeerEvent::Located { ticket, at });
+            arrival_wake();
+        })
+    });
     (services, rx)
 }
 
 /// Machine pilotée : les messages sont appliqués directement par
 /// l'émulateur, depuis le thread réseau. `idle` : temps écoulé depuis la
-/// dernière entrée reçue par le système (activité partagée).
+/// dernière entrée reçue par le système (activité partagée). `locate` :
+/// commande d'arrivée, si elle est réglée.
 pub fn start_secondary<E: Emulator + Send + 'static>(
     settings: &Settings,
     hooks: ClipboardHooks,
+    locate: Option<Arc<Locate>>,
     emulator: E,
     idle: fn() -> Option<Duration>,
 ) -> Services {
-    let state = Arc::new(Mutex::new((SecondaryCore::new(settings.mouse_speed, settings.remap.clone()), emulator)));
+    let mut core = SecondaryCore::new(settings.mouse_speed, settings.remap.clone());
+    if locate.is_some() {
+        core = core.with_arrival_command();
+    }
+    let state = Arc::new(Mutex::new((core, emulator)));
+    let state_for_arrival = state.clone();
+    let arrival = locate.map(|locate| {
+        Runner::new(locate, move |ticket, at| {
+            let mut guard = state_for_arrival.lock().unwrap_or_else(|e| e.into_inner());
+            let (core, emu) = &mut *guard;
+            secondary::note_injected();
+            core.located(emu, ticket, at);
+        })
+    });
     let link_cell: Arc<OnceLock<LinkHandle>> = Arc::new(OnceLock::new());
     let link_for_cb = link_cell.clone();
     let mirror = settings.mirror_activity;
@@ -325,10 +353,14 @@ pub fn start_secondary<E: Emulator + Send + 'static>(
             }
             LinkEvent::Message { peer, msg } => {
                 secondary::note_injected();
-                if let Some(reply) = core.handle(emu, msg) {
-                    if let Some(link) = link_for_cb.get() {
-                        link.send_input(peer, reply);
-                    }
+                let reply = core.handle(emu, msg);
+                let lookup = core.take_lookup();
+                drop(guard);
+                if let (Some(reply), Some(link)) = (reply, link_for_cb.get()) {
+                    link.send_input(peer, reply);
+                }
+                if let (Some(lookup), Some(arrival)) = (lookup, &arrival) {
+                    arrival.start(lookup);
                 }
             }
         }
@@ -395,7 +427,7 @@ mod tests {
     use crate::config::{Config, default_config_text};
     use crate::geometry::{Layout, Point, Rect};
     use crate::primary::Destination;
-    use crate::protocol::{Edge, MouseButton};
+    use crate::protocol::{Edge, MouseButton, Spot};
     use std::sync::{Arc, Mutex};
     use std::time::Duration;
 
@@ -476,15 +508,19 @@ mod tests {
         let hooks = ClipboardHooks::NONE;
 
         let prim = settings("primary", "Bureau", port);
-        let (primary, peer_rx) = start_primary(&prim, hooks, || {});
+        let (primary, peer_rx) = start_primary(&prim, hooks, None, || {});
 
         let emu = RecEmu::default();
-        let atelier = start_secondary(&settings("secondary", "Atelier", port), hooks, emu.clone(), || None);
+        let atelier = start_secondary(&settings("secondary", "Atelier", port), hooks, None, emu.clone(), || None);
         let (id_a, name) = connected(&peer_rx);
         assert_eq!(name, "Atelier");
         let salon_emu = RecEmu::default();
+        let locate: Arc<Locate> =
+            Arc::new(|departure, _| departure.at.clone().filter(|_| departure.machine == "Atelier"));
         let salon =
-            start_secondary(&settings("secondary", "Salon", port), hooks, salon_emu.clone(), || Some(WAKE_AFTER));
+            start_secondary(&settings("secondary", "Salon", port), hooks, Some(locate), salon_emu.clone(), || {
+                Some(WAKE_AFTER)
+            });
         let (id_s, name) = connected(&peer_rx);
         assert_eq!(name, "Salon");
         assert_eq!(primary.link.peers().len(), 2);
@@ -517,6 +553,18 @@ mod tests {
             }
             e => panic!("{e:?}"),
         }
+
+        // D'Atelier à Salon par raccourci : la commande d'arrivée de Salon
+        // répond la position quittée, qui suit le `Jump`.
+        link.send_input(id_a, Message::ReleaseAll);
+        link.send_input(id_s, Message::Departure { machine: "Atelier".into(), at: None });
+        link.send_input(id_s, Message::Jump { exits: vec![], landing: Landing::default() });
+        match peer_rx.recv_timeout(Duration::from_secs(5)).unwrap() {
+            PeerEvent::LeftAt { id, at: Some(_) } => assert_eq!(id, id_a),
+            e => panic!("{e:?}"),
+        }
+        link.send_input(id_s, Message::LeftAt { at: Some(Spot { x: 0.25, y: 0.5, display: None }) });
+        assert!(wait_for(|| salon_emu.0.lock().unwrap().last() == Some(&Ev::Move(Point::new(378, 491)))));
 
         // Activité partagée : l'utilisateur est actif sur la machine principale.
         link.broadcast_input(Message::UserActive, None);
