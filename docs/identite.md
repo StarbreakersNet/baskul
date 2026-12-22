@@ -91,9 +91,9 @@ L'interface dessine ce qu'elle règle, avec les pièces du logo (`components/sce
 
 ## Panneaux flottants
 
-Les cartes et la barre latérale sont des panneaux détachés du fond et des bords de la fenêtre. Naive UI garde son apparence : le style ne touche que le rayon, l'espacement et, avec le fond animé, l'opacité et le flou de la barre latérale.
+Les cartes, la barre latérale et la barre du haut sont des panneaux détachés du fond et des bords de la fenêtre. Naive UI garde son apparence : le style ne touche que le rayon, l'espacement et, avec le fond animé, l'opacité et le flou des deux barres.
 
-Structure de `AppLayout.vue` : un `h-layout` avec la barre latérale (`SideMenu.vue`) et une colonne : le titre de la page avec le profil et l'état, puis la zone qui défile (`h-layout-content`). Le contenu s'efface sous le titre en défilant (`mask-image`). La zone va jusqu'au bord droit de la fenêtre : la barre de défilement passe à côté des cartes. La barre d'enregistrement (`SaveBar.vue`) flotte en bas, seulement quand des réglages sont modifiés.
+Structure de `AppLayout.vue` : un `h-layout` avec la barre latérale (`SideMenu.vue`) et une colonne : la barre du haut (`.app-bar` : titre de la page, machine, profil et état), puis la zone qui défile (`h-layout-content`). Le contenu s'efface sous la barre en défilant (`mask-image`). La zone va jusqu'au bord droit de la fenêtre : la barre de défilement passe à côté des cartes. La barre d'enregistrement (`SaveBar.vue`) flotte en bas, seulement quand des réglages sont modifiés.
 
 - Barre latérale : 204 px, ou 64 px avec les icônes seules, au choix ou quand la fenêtre fait 820 px ou moins.
 - Contenu : 1080 px de large au plus, centré.
@@ -101,9 +101,9 @@ Structure de `AppLayout.vue` : un `h-layout` avec la barre latérale (`SideMenu.
 
 | | Valeur | Où |
 |---|---|---|
-| Rayon | 16 px | `PANEL_RADIUS` (`naiveTheme.ts`) : `Card.borderRadius` et la barre latérale |
-| Couleur | Celle des cartes (`cardColor`). La barre latérale seule devient translucide quand le fond animé est actif ; les cartes de la page restent opaques | `frameColor` (`AppLayout.vue`), par les `theme-overrides` de la barre latérale |
-| Flou | La barre latérale seule floute ce qui passe dessous (`backdrop-filter`) | `.app-frame` (`AppLayout.vue`) |
+| Rayon | 16 px | `PANEL_RADIUS` (`naiveTheme.ts`) : `Card.borderRadius` et les deux barres |
+| Couleur | Celle des cartes (`cardColor`). Les deux barres deviennent translucides quand le fond animé est actif ; les cartes de la page restent opaques | `frameColor` (`AppLayout.vue`), par les `theme-overrides` de la barre latérale et le style de `.app-bar` |
+| Flou | Les deux barres floutent ce qui passe dessous (`backdrop-filter`) | `.app-frame` (`AppLayout.vue`) |
 | Bord | Celui de Naive UI (`dividerColor`) | Thème par défaut |
 | Écart | 12 px entre les panneaux et avec les bords de la fenêtre | `$panel-gap` (`variables.scss`) |
 
@@ -121,7 +121,7 @@ Une grille de points derrière les panneaux, que du bruit simplex fait grossir e
 | Onde | `ripple` | Toutes les trois secondes, une onde part de la pastille d'état, dans la couleur de la connexion |
 | Aucun | `none` | Pas de fond, panneaux opaques |
 
-- **Jamais de texte directement sur le fond** : un texte est dans une carte, ou sur un aplat de la couleur du fond. Le titre de la page a un aplat aux bords flous, autour duquel les points s'effacent (`.app-heading`) ; le profil et l'état ont une pastille (`.app-pill`) ; "Baskul n'est pas lancé" est dans une carte.
+- **Jamais de texte directement sur le fond** : tout texte est dans un panneau (menu, barre du haut) ou dans une carte.
 - Code : `AppBackground.vue` (un `<canvas>` derrière `NLayout`), motifs dans `utils/backgroundPatterns.ts`, bruit dans `utils/noise.ts`.
 - Couleurs : accent et neutre du thème Naive UI, et les deux voisines de l'accent (teinte tournée de ±`NEIGHBOUR_HUE`, 40°).
 - 25 images par seconde au plus ; cadence réduite si une image coûte trop (grand écran), jusqu'à 8 par seconde. Arrêté quand la fenêtre est cachée, une seule image fixe si le système demande moins de mouvement.

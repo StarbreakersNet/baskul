@@ -49,7 +49,7 @@ const badgeText = computed(() => {
 </template>
 
 <style lang="scss" scoped>
-$text-max-width: 260px;
+$text-max-width: min(240px, 32vw);
 
 .status-badge {
   max-width: 100%;

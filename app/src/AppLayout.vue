@@ -80,7 +80,7 @@ const isRestarting = computed(() => statusStore.phase === "restarting");
 const subtitle = computed(() =>
   settings.info ? `${settings.info.hostname} · ${osLabel(settings.info.os)}` : ""
 );
-// Barre latérale : translucide et flou quand le fond animé est actif,
+// Barre latérale et barre du haut : translucides et floues quand le fond animé est actif,
 // les cartes de la page restent opaques
 const frameColor = computed(() =>
   withAlpha(
@@ -173,25 +173,23 @@ onMounted(async () => {
 
     <div class="app-main">
       <header class="app-header">
-        <div class="app-heading">
+        <div class="app-frame app-bar">
           <transition mode="out-in" name="fade">
             <h1 :key="route.meta.title" class="app-title">
               {{ route.meta.title ? $t(route.meta.title) : "" }}
             </h1>
           </transition>
           <h-text class="app-subtitle" depth="3">{{ subtitle }}</h-text>
-        </div>
-        <transition name="fade">
-          <div v-if="!isLoading" class="app-status">
-            <span v-if="settings.config" class="app-pill"><profile-menu /></span>
-            <span class="app-pill">
+          <transition name="fade">
+            <div v-if="!isLoading" class="app-status">
+              <profile-menu v-if="settings.config" />
               <status-badge
                 ref="statusBadgeRef"
                 :is-restarting="isRestarting"
                 :status="statusStore.status" />
-            </span>
-          </div>
-        </transition>
+            </div>
+          </transition>
+        </div>
       </header>
 
       <h-layout-content ref="contentRef" class="app-content" :native-scrollbar="false">
@@ -274,46 +272,44 @@ $gap: variables.$panel-gap;
 }
 
 .app-header {
-  display: flex;
   flex: none;
-  gap: 16px;
-  align-items: center;
-  justify-content: space-between;
   box-sizing: border-box;
   width: 100%;
   max-width: 1080px;
-  height: variables.$bar-height;
   margin: 0 auto;
   padding-right: $gap;
 }
 
-.app-heading {
-  position: relative;
-  isolation: isolate;
-  min-width: 0;
-
-  // Les points animés s'effacent autour du titre au lieu de passer sous le texte
-  &::before {
-    position: absolute;
-    inset: -12px -24px -12px -10px;
-    z-index: -1;
-    border-radius: 24px;
-    background: v-bind("themeVars.bodyColor");
-    filter: blur(6px);
-    content: "";
-  }
+.app-bar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  box-sizing: border-box;
+  height: variables.$bar-height;
+  padding: 0 12px 0 18px;
+  border: 1px solid v-bind("themeVars.dividerColor");
+  border-radius: v-bind(PANEL_RADIUS);
+  background: v-bind(frameColor);
 }
 
 .app-title {
+  flex: none;
   margin: 0;
   color: v-bind("themeVars.textColor1");
-  font-size: 22px;
+  font-size: 17px;
   font-weight: 650;
-  line-height: 1.25;
 }
 
 .app-subtitle {
+  min-width: 0;
+  overflow: hidden;
   font-size: variables.$font-size-help;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  @media (max-width: 960px) {
+    display: none;
+  }
 }
 
 .app-status {
@@ -322,14 +318,7 @@ $gap: variables.$panel-gap;
   gap: 10px;
   align-items: center;
   min-width: 0;
-}
-
-// Boutons et étiquettes sont translucides : sans ce fond, les points animés passent sous leur texte
-.app-pill {
-  display: inline-flex;
-  min-width: 0;
-  border-radius: 999px;
-  background: v-bind("themeVars.bodyColor");
+  margin-left: auto;
 }
 
 .app-content {
