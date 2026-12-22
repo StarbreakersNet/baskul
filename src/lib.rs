@@ -18,6 +18,7 @@
 #![allow(clippy::collapsible_if, clippy::too_many_arguments)]
 
 pub mod api;
+mod arrival;
 mod cli;
 mod history;
 mod icon;

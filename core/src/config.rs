@@ -197,6 +197,14 @@ impl Default for ActivityCfg {
     }
 }
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ArrivalCfg {
+    /// Commande qui choisit où le curseur arrive sur cette machine, lancée par
+    /// le shell (voir `arrival.rs`) ; vide : dernière position.
+    pub command: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct UpdatesCfg {
@@ -444,6 +452,8 @@ pub struct Config {
     #[serde(default)]
     pub activity: ActivityCfg,
     #[serde(default)]
+    pub arrival: ArrivalCfg,
+    #[serde(default)]
     pub hotkeys: HotkeysCfg,
     #[serde(default)]
     pub ui: UiCfg,
@@ -490,6 +500,8 @@ pub struct Settings {
     pub clipboard: ClipboardCfg,
     /// Cette machine reste active tant que l'utilisateur l'est sur une autre.
     pub mirror_activity: bool,
+    /// Commande lancée quand le clavier et la souris arrivent ici.
+    pub arrival_command: Option<String>,
     pub check_updates: bool,
     pub switch_hotkey: Option<Hotkey>,
     pub return_hotkey: Option<Hotkey>,
@@ -589,6 +601,7 @@ impl Config {
             remap,
             clipboard: self.clipboard.clone(),
             mirror_activity: self.activity.mirror,
+            arrival_command: Some(self.arrival.command.trim().to_string()).filter(|c| !c.is_empty()),
             check_updates: self.updates.check,
             switch_hotkey,
             return_hotkey,
@@ -1043,6 +1056,16 @@ skip_sensitive = true
 # "actif" dans Teams, Discord, Slack…). Quand vous vous absentez, toutes
 # les machines le voient.
 mirror = true
+
+[arrival]
+# Commande facultative qui choisit où le curseur arrive sur cette machine,
+# quand on y vient par raccourci, par le menu ou par "baskul switch". Elle
+# reçoit la position que le curseur vient de quitter (variables BASKUL_FROM,
+# BASKUL_FROM_X, BASKUL_FROM_Y et BASKUL_FROM_DISPLAY) et répond "X,Y" ou
+# "X,Y ÉCRAN" en moins de 300 ms. Vide, ou sans réponse : le curseur reprend
+# sa dernière position. Le format complet est dans le README. Exemple :
+#   command = '/usr/local/bin/ou-poser "$BASKUL_FROM" "$BASKUL_FROM_X,$BASKUL_FROM_Y"'
+command = ""
 
 [hotkeys]
 # Format : modificateurs (Ctrl, Shift, Alt, Win / Cmd) puis une touche,

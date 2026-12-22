@@ -131,14 +131,40 @@ impl Layout {
     /// Point visé par `spot`. `find_display` cherche un écran par son
     /// identifiant ; s'il est inconnu, l'écran principal le remplace.
     pub fn locate(&self, spot: &Spot, find_display: impl FnOnce(&str) -> Option<Rect>) -> Point {
-        let named = spot.display.as_deref().and_then(|id| {
-            let found = find_display(id).filter(|r| !r.is_empty());
-            if found.is_none() {
-                log::warn!("écran {id:?} introuvable : écran principal à la place");
-            }
-            found
-        });
-        named.unwrap_or_else(|| self.main_display()).at_fraction(spot.x, spot.y)
+        self.locate_exactly(spot, find_display).unwrap_or_else(|| {
+            log::warn!("écran {:?} introuvable : écran principal à la place", spot.display);
+            self.main_display().at_fraction(spot.x, spot.y)
+        })
+    }
+
+    /// Comme `locate`, mais `None` si l'écran est inconnu.
+    pub fn locate_exactly(&self, spot: &Spot, find_display: impl FnOnce(&str) -> Option<Rect>) -> Option<Point> {
+        let display = match spot.display.as_deref() {
+            Some(id) => find_display(id).filter(|r| !r.is_empty())?,
+            None => self.main_display(),
+        };
+        Some(display.at_fraction(spot.x, spot.y))
+    }
+
+    /// Inverse de `locate` : `p` en fractions de son écran, au centre du
+    /// pixel. `display_id` donne l'identifiant de l'écran où se trouve un point.
+    pub fn spot_at(&self, p: Point, display_id: impl FnOnce(Point) -> Option<String>) -> Option<Spot> {
+        if self.is_empty() {
+            return None;
+        }
+        let p = self.clamp(p);
+        let display = self.nearest_display(p);
+        let along = |at: i32, start: i32, size: i32| ((f64::from(at - start) + 0.5) / f64::from(size)) as f32;
+        Some(Spot {
+            x: along(p.x, display.left, display.width()),
+            y: along(p.y, display.top, display.height()),
+            display: display_id(p),
+        })
+    }
+
+    /// `p` déplacé de (`dx`, `dy`), ramené sur un écran.
+    pub fn moved(&self, p: Point, (dx, dy): (f64, f64)) -> Point {
+        self.clamp(Point::new(p.x.saturating_add(dx as i32), p.y.saturating_add(dy as i32)))
     }
 
     /// Ramène un point sur l'écran le plus proche.
@@ -398,5 +424,31 @@ mod tests {
         assert_eq!(l.locate(&spot(1.0, 1.0, None), find), Point::new(1511, 981));
         assert_eq!(l.locate(&spot(-3.0, 7.0, None), find), Point::new(0, 981));
         assert_eq!(l.locate(&spot(f32::NAN, 0.0, None), find), Point::new(0, 0));
+        assert_eq!(l.locate_exactly(&spot(0.5, 0.5, None), find), Some(Point::new(756, 491)));
+        assert_eq!(l.locate_exactly(&spot(0.5, 0.5, Some("inconnu")), find), None);
+    }
+
+    #[test]
+    fn spot_at_is_the_inverse_of_locate() {
+        let main = Rect::new(0, 0, 1512, 982);
+        let left = Rect::new(-2560, -200, 0, 1240);
+        let l = Layout::new(vec![left, main]);
+        let id = |p: Point| Some(if left.contains(p) { "gauche" } else { "principal" }.to_string());
+        let find = |id: &str| Some(if id == "gauche" { left } else { main });
+        for p in [(0, 0), (1511, 981), (756, 491), (-2560, -200), (-1, 1239), (-1777, 333)] {
+            let p = Point::new(p.0, p.1);
+            assert_eq!(l.locate(&l.spot_at(p, id).unwrap(), find), p);
+        }
+        // Centre du pixel, et l'écran où il se trouve.
+        let spot = l.spot_at(Point::new(0, 0), id).unwrap();
+        assert_eq!((spot.x, spot.display.as_deref()), ((0.5_f64 / 1512.0) as f32, Some("principal")));
+        assert_eq!(Layout::default().spot_at(Point::new(0, 0), id), None);
+    }
+
+    #[test]
+    fn moved_stays_on_a_display() {
+        let l = single();
+        assert_eq!(l.moved(Point::new(100, 100), (10.6, -20.0)), Point::new(110, 80));
+        assert_eq!(l.moved(Point::new(100, 100), (1e12, -1e12)), Point::new(1919, 0));
     }
 }

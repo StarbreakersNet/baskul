@@ -151,7 +151,7 @@ Si la connexion avec la pilotée en cours tombe, Baskul attend quelques secondes
 
 **Profils de réglages.** Le bouton en haut de la fenêtre (« Réglages personnalisés » ou le nom du profil actif) enregistre les réglages actuels sous un nom (« Jeu », « Bureau »…) et passe d'un profil à l'autre ; le menu de l'icône les propose aussi. Un profil retient la souris, le défilement, les boutons, le clavier, le presse-papiers, les bords de l'écran et l'activité partagée ; le rôle, le nom, la connexion, la grille et les raccourcis ne changent pas. Les profils sont dans `profiles.json`, à côté de `config.toml`. Appliquer un profil redémarre Baskul (une ou deux secondes).
 
-**Exporter et importer.** Onglet Avancé : « Exporter… » écrit les réglages et les profils dans un fichier JSON ; « Importer… » les reprend sur une autre machine (ou après une réinstallation). La machine garde son rôle, son nom, ses adresses, sa carte réseau et sa grille ; le secret partagé vient du fichier. Baskul redémarre ensuite.
+**Exporter et importer.** Onglet Avancé : « Exporter… » écrit les réglages et les profils dans un fichier JSON ; « Importer… » les reprend sur une autre machine (ou après une réinstallation). La machine garde son rôle, son nom, ses adresses, sa carte réseau, sa grille et sa [commande d'arrivée](#choisir-où-le-curseur-arrive) ; le secret partagé vient du fichier. Baskul redémarre ensuite.
 
 **Programmes qui suspendent les bords.** Un jeu qui capture la souris (FPS, MMO…) peut faire passer le curseur sur une autre machine par erreur. Ajoutez-le à « Programmes qui suspendent les bords » (onglet Changer de machine, ou Souris sur une pilotée) : tant qu'il est au premier plan sur cette machine, la bascule par les bords est suspendue ; les raccourcis clavier marchent toujours. Baskul le signale dans l'info-bulle de l'icône, sur l'accueil et, si les notifications sont activées (onglet Interface), par une notification. La fenêtre propose d'ajouter le dernier programme utilisé. Windows et macOS.
 
@@ -177,7 +177,7 @@ Les majuscules du nom ne comptent pas, sauf pour départager deux machines dont 
 
 | Option de `switch` | Effet |
 |---|---|
-| `--at X,Y` | Place le curseur à cet endroit de l'écran : deux nombres de 0 à 1, depuis le coin haut gauche (`0.5,0.5` : au centre). Sans elle, le curseur reprend là où il était |
+| `--at X,Y` | Place le curseur à cet endroit de l'écran : deux nombres de 0 à 1, depuis le coin haut gauche (`0.5,0.5` : au centre). Sans elle, le curseur reprend là où il était, ou va [où une commande le décide](#choisir-où-le-curseur-arrive) |
 | `--display ÉCRAN` | Écran visé par `--at` (par défaut, ou s'il est introuvable : l'écran principal de la machine) |
 | `--no-bubble` | Sans bulle d'arrivée, pour cette fois |
 
@@ -191,6 +191,43 @@ L'écran est désigné par un identifiant de la machine **d'arrivée** :
 | macOS | UUID de l'écran (`CGDisplayCreateUUIDFromDisplayID`), le même après un rebranchement ; ou son numéro (`CGDirectDisplayID`) |
 
 Baskul doit être lancé sur la machine où la commande s'exécute ; lancée sur une pilotée, la commande est transmise à la principale. En cas d'erreur (Baskul pas lancé, nom inconnu, machines pas connectées…), un message s'affiche sur la sortie d'erreur et le code de sortie vaut 1. Le chemin complet de la commande, prêt à copier, est dans les réglages (onglet Avancé). Sur macOS : `/Applications/Baskul.app/Contents/MacOS/baskul switch here`, par exemple dans une action « Execute Shell Script » de Keyboard Maestro. Sous Windows, `baskul.exe` est une application sans console : dans un script, lancez-la avec `start /wait` pour attendre son code de sortie.
+
+### Choisir où le curseur arrive
+
+Quand le clavier et la souris arrivent sur une machine par un raccourci, le menu ou `baskul switch` sans `--at`, le curseur reprend sa dernière position. Un programme de votre choix peut décider d'un autre endroit : par exemple une application qui affiche l'écran d'une autre machine, pour que le curseur arrive là où on le voyait.
+
+La commande se règle sur la machine **d'arrivée** : « Point d'arrivée du curseur », onglet Avancé, avec un bouton pour l'essayer. Vide (par défaut), rien ne change. Elle n'est jamais lancée quand on arrive par un bord ou avec `--at`, ni quand le curseur revient sur la principale parce que la connexion est coupée.
+
+Elle reçoit quatre variables d'environnement, vides quand la valeur est inconnue :
+
+| Variable | Contenu |
+|---|---|
+| `BASKUL_FROM` | Nom affiché de la machine quittée |
+| `BASKUL_FROM_X`, `BASKUL_FROM_Y` | Position du curseur sur l'écran quitté : deux nombres de 0 à 1, depuis le coin haut gauche, avec un point décimal (`0.250000`) |
+| `BASKUL_FROM_DISPLAY` | Identifiant de cet écran (mêmes identifiants que `--display`) |
+
+Elle écrit **une seule ligne** sur sa sortie standard et se termine avec le code 0 :
+
+| Réponse | Effet |
+|---|---|
+| `X,Y` | Curseur à cet endroit de l'écran principal, de 0 à 1 |
+| `X,Y ÉCRAN` | … sur cet écran de la machine d'arrivée |
+
+Dans tous les autres cas (autre code de sortie, rien d'écrit, réponse illisible ou hors de 0 à 1, écran introuvable, plus de 300 ms), le curseur reprend sa dernière position et la raison est dans le journal, au niveau `debug`. Une nouvelle bascule, un clic ou un cran de molette met fin à l'attente. Le clavier et la souris ne sont jamais retenus.
+
+```sh
+#!/bin/sh
+# Toujours la même hauteur, au bord gauche ; seulement en venant d'« Atelier »
+[ "$BASKUL_FROM" = "Atelier" ] && [ -n "$BASKUL_FROM_Y" ] || exit 1
+echo "0.01,$BASKUL_FROM_Y"
+```
+
+- **macOS, Linux** : la commande est lancée par `/bin/sh -c`, sans lire votre profil de shell : donnez le chemin complet des programmes qui ne sont pas dans le `PATH` du système. Gardez les guillemets autour des variables (`"$BASKUL_FROM"`).
+- **Windows** : elle est lancée par `cmd /C`, sans fenêtre. Comme `cmd` interprète le contenu des variables, un nom de machine qui contient `"`, `%`, `&`, `|`, `<`, `>` ou `^` est transmis vide. L'identifiant d'un écran peut contenir `&` : gardez les guillemets (`"%BASKUL_FROM_DISPLAY%"`).
+- **Machine quittée en 0.10.0 ou avant** : le curseur arrive à sa dernière position, sans la commande, si la principale a cette version ; si c'est la pilotée quittée, sa position est vide.
+- **Sur la principale**, le curseur réapparaît aussitôt à sa dernière position, puis saute au point répondu. **Sur une pilotée**, il n'apparaît qu'une fois placé. Sous Windows, un curseur caché par une application (jeu en vue souris) reste en place au retour sur la principale.
+
+La commande a les mêmes droits que vous. Elle ne se règle que sur cette machine : ni une autre machine, ni `baskul switch`, ni un fichier de réglages importé ne peuvent la changer.
 
 ### Correspondance des touches (position physique)
 
@@ -265,6 +302,7 @@ Le fichier complet et commenté est dans [`docs/config.exemple.toml`](docs/confi
 | | `max_size_mb`, `max_files_mb` | Tailles maximales (texte et images ; fichiers) |
 | | `skip_sensitive` | Ignorer les mots de passe |
 | `[activity]` | `mirror = true` | Activité partagée |
+| `[arrival]` | `command = ""` | Commande qui choisit où le curseur arrive sur cette machine (vide : à sa dernière position). Voir [Choisir où le curseur arrive](#choisir-où-le-curseur-arrive) |
 | `[ui]` | `theme`, `language`, `tray_icon`, `notifications` | Thème et langue de la fenêtre, icône en couleurs ou monochrome, notifications du système quand une machine se connecte ou se déconnecte (désactivées par défaut) |
 | | `arrival_bubble = true` | Bulle d'arrivée |
 | `[updates]` | `check = true` | Recherche et téléchargement automatiques des mises à jour |
@@ -390,7 +428,7 @@ Les paramètres se combinent (`?role=secondary&state=waiting`). Pour juger les p
 Le code suit les conventions de [`AGENTS.md`](AGENTS.md) et de [`docs/conventions/`](docs/conventions/README.md) (les mêmes que le site des Starbreakers) : wrappers `h-*` autour de Naive UI, stores Pinia seuls à appeler Baskul, props typées, commentaires réduits à l'indispensable. La CI vérifie le format, le lint, les types et les tests, ainsi que les messages de commit : [Conventional Commits](docs/conventions/commits.md) (`feat(front): …`, `fix(windows): …`).
 
 - `src/types/Config.ts` reprend la configuration de `core/src/config.rs`. Pour un nouveau réglage : `config.rs` (structure, modèle commenté, validation), puis `types/Config.ts` et la section concernée dans `src/components/settings/`.
-- Les stores (`src/stores/`) tiennent l'état et parlent à Baskul : `status` (état en direct, redémarrage), `activity` (activité récente, lue chez Baskul quand elle change), `profiles` (profils de réglages), `settings` (chargement, enregistrement), `update`, `log`, `network`, `hotkeyCapture`.
+- Les stores (`src/stores/`) tiennent l'état et parlent à Baskul : `status` (état en direct, redémarrage), `activity` (activité récente, lue chez Baskul quand elle change), `profiles` (profils de réglages), `settings` (chargement, enregistrement), `arrival` (essai de la commande d'arrivée), `update`, `log`, `network`, `hotkeyCapture`.
 - `src/components/LayoutEditor.vue` : la grille des machines (glisser-déposer au pointeur, ou sélection puis clic), avec les calculs dans `src/utils/layoutGrid.ts`.
 - Pages (`src/views/`) et menu latéral (`src/AppLayout.vue`) : vue-router. Icônes : [Tabler Icons](https://tabler.io/icons) (`@tabler/icons-vue`).
 - **Identité visuelle** (logo, couleurs, thème Naive UI) : [`docs/identite.md`](docs/identite.md).
@@ -440,6 +478,7 @@ core/src/          cœur (baskul-core)
   smooth.rs        défilement fluide (algorithme de Mac Mouse Fix, simulation du trackpad)
   status.rs        état de la connexion, partagé avec l'icône et l'app
   activity.rs      activité récente (connexions, bascules…), déduite de l'état
+  arrival.rs       commande d'arrivée : attente de sa réponse, déplacements pendant ce temps
   latency.rs       temps d'aller-retour avec chaque machine (diagnostic réseau)
   pairing.rs       ajout d'une machine par code court (SPAKE2, puis Noise)
   i18n.rs          traductions des menus et de l'état (locales/*.json)
@@ -453,6 +492,7 @@ src/               couche système (baskul-desktop)
   programs.rs      programmes au premier plan qui suspendent la bascule par les bords
   profiles.rs      profils de réglages (profiles.json)
   transfer.rs      export et import des réglages (JSON)
+  arrival.rs       commande d'arrivée : lancement, variables, lecture de la réponse, essai
   pair.rs          appairage par code : code de la principale, saisie sur la pilotée
   api.rs           API : fenêtre de réglages (dans le processus) ; commandes et second lancement (127.0.0.1 + jeton)
   cli.rs           commandes `baskul switch …` et `baskul status`
@@ -460,6 +500,7 @@ src/               couche système (baskul-desktop)
     windows.rs     hooks bas niveau, masquage du curseur, SendInput, presse-papiers, bulle, actions de l'icône
     macos.rs       CGEventTap, CGEventPost, gestes, Verr. Maj (IOKit), presse-papiers, bulle, actions de l'icône
     linux.rs       version minimale (connexion, presse-papiers, réglages, actions de l'icône)
+    unix.rs        shell de la commande d'arrivée, commun à macOS et Linux
 locales/           traductions (fr, en), partagées par Baskul et l'app
 app/               app Baskul : Tauri 2 + Vue 3 + Naive UI
   src/             front de la fenêtre de réglages : vues, composants, wrappers h-*, stores Pinia (docs/conventions/)

@@ -29,8 +29,9 @@ pub fn export(config_path: &Path, out: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Ce que la machine garde du sien : son rôle, son nom, ses adresses, sa carte réseau et
-/// sa grille. Tout le reste vient du fichier, secret partagé compris.
+/// Ce que la machine garde du sien : son rôle, son nom, ses adresses, sa carte réseau, sa
+/// grille et sa commande d'arrivée (un fichier reçu d'ailleurs ne doit rien pouvoir lancer
+/// ici). Tout le reste vient du fichier, secret partagé compris.
 fn merged(current: &Config, imported: Config) -> Config {
     let mut cfg = imported;
     cfg.role = current.role;
@@ -39,6 +40,7 @@ fn merged(current: &Config, imported: Config) -> Config {
     cfg.network.listen = current.network.listen.clone();
     cfg.network.interface = current.network.interface.clone();
     cfg.layout = current.layout.clone();
+    cfg.arrival = current.arrival.clone();
     cfg
 }
 
@@ -81,6 +83,7 @@ mod tests {
         let mut cfg = Config::parse(&std::fs::read_to_string(&source).unwrap()).unwrap();
         cfg.mouse.speed = 3.0;
         cfg.name = "Principale".into();
+        cfg.arrival.command = "/bin/autre-machine".into();
         crate::config::write_config(&source, &cfg).unwrap();
         profiles::save_current(&source, "Jeu").unwrap();
 
@@ -93,6 +96,7 @@ mod tests {
         assert_eq!(imported.network.secret, "secret-de-la-premiere-machine");
         assert_eq!(imported.role, crate::config::RoleCfg::Secondary);
         assert_ne!(imported.name, "Principale");
+        assert_eq!(imported.arrival.command, "");
         assert_eq!(profiles::read(&target).len(), 1);
         assert!(import(&target, &source).is_err());
         let _ = std::fs::remove_dir_all(&dir);

@@ -47,6 +47,7 @@ windows-sys = { version = "0.61.2", features = [
     "Win32_Security",
     "Win32_System_Console",
     "Win32_System_DataExchange",
+    "Win32_System_JobObjects",
     "Win32_System_LibraryLoader",
     "Win32_System_Memory",
     "Win32_System_Power",
@@ -62,8 +63,10 @@ windows-sys = { version = "0.61.2", features = [
     "Win32_UI_WindowsAndMessaging",
 ] }
 
-[target.'cfg(target_os = "macos")'.dependencies]
+[target.'cfg(unix)'.dependencies]
 libc = "0.2"
+
+[target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6.5"
 objc2-app-kit = "0.3.2"
 objc2-foundation = "0.3.2"
@@ -73,7 +76,6 @@ objc2-foundation = "0.3.2"
 # vrai build.
 [target.'cfg(target_os = "linux")'.dependencies]
 block2 = { version = "0.6", features = ["gnustep-2-1"], optional = true }
-libc = { version = "0.2", optional = true }
 objc2 = { version = "0.6.5", features = ["gnustep-2-1"], optional = true }
 objc2-app-kit = { version = "0.3.2", optional = true }
 objc2-foundation = { version = "0.3.2", optional = true }
@@ -83,6 +85,7 @@ windows-sys = { version = "0.61.2", optional = true, features = [
     "Win32_Security",
     "Win32_System_Console",
     "Win32_System_DataExchange",
+    "Win32_System_JobObjects",
     "Win32_System_LibraryLoader",
     "Win32_System_Memory",
     "Win32_System_Power",
@@ -103,7 +106,6 @@ default = []
 # Vérification croisée du code plateforme depuis Linux (voir scripts/xcheck.sh).
 xcheck = [
     "dep:block2",
-    "dep:libc",
     "dep:objc2",
     "dep:objc2-app-kit",
     "dep:objc2-foundation",

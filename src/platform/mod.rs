@@ -13,18 +13,26 @@ pub mod macos;
 #[cfg(not(any(windows, target_os = "macos")))]
 mod linux;
 
+#[cfg(unix)]
+mod unix;
+
+#[cfg(unix)]
+pub use self::unix::{ProcessTree, SHELL_SPECIAL, shell};
+
 #[cfg(windows)]
 use self::windows::run;
 #[cfg(windows)]
-pub use self::windows::{early_init, fatal, first_run, foreground_programs, open_in_editor};
+pub use self::windows::{
+    ProcessTree, SHELL_SPECIAL, early_init, fatal, first_run, foreground_programs, has_display, open_in_editor, shell,
+};
 
 #[cfg(target_os = "macos")]
-pub use self::macos::{early_init, fatal, first_run, foreground_programs, open_in_editor};
+pub use self::macos::{early_init, fatal, first_run, foreground_programs, has_display, open_in_editor};
 
 #[cfg(not(any(windows, target_os = "macos")))]
 use self::linux::run;
 #[cfg(not(any(windows, target_os = "macos")))]
-pub use self::linux::{early_init, fatal, first_run, foreground_programs, open_in_editor};
+pub use self::linux::{early_init, fatal, first_run, foreground_programs, has_display, open_in_editor};
 
 use crate::Args;
 use baskul_core::config::Settings;

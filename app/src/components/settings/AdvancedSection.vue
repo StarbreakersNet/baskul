@@ -16,6 +16,7 @@ import HFlex from "@/components/c/hFlex.vue";
 import HSelect from "@/components/c/hSelect.vue";
 import HSwitch from "@/components/c/hSwitch.vue";
 import HText from "@/components/c/hText.vue";
+import ArrivalCommand from "@/components/ArrivalCommand.vue";
 import ChoiceGroup from "@/components/ChoiceGroup.vue";
 import SettingRow from "@/components/SettingRow.vue";
 import { useCopy } from "@/composables/useCopy";
@@ -103,6 +104,7 @@ const commands = computed(() => {
         </h-flex>
       </h-flex>
     </setting-row>
+    <arrival-command v-model="config.arrival.command" />
     <setting-row
       :icon="IconRefresh"
       :help="$t('settings.advanced.updatesHelp')"

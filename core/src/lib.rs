@@ -6,11 +6,12 @@
 //! couche de chaque système (capture et injection du clavier et de la
 //! souris, icône, fenêtres) l'appelle et lui fournit ses services par des
 //! traits (`primary::Host`, `secondary::Emulator`) et des fonctions
-//! (`services::ClipboardHooks`).
+//! (`services::ClipboardHooks`, `arrival::Locate`).
 
 #![allow(clippy::collapsible_if, clippy::too_many_arguments)]
 
 pub mod activity;
+pub mod arrival;
 pub mod capture;
 pub mod clipboard;
 pub mod config;

@@ -281,6 +281,23 @@ pub enum Message {
     /// Une version qui ne connaît pas ce message l'ignore : elle est signalée
     /// comme "à mettre à jour sur place".
     Update(UpdateMessage),
+
+    // Comme `Update`, les deux messages suivants sont ignorés par une version
+    // qui ne les connaît pas : le curseur arrive alors à sa dernière position.
+    // --- Principale → pilotée ---
+    /// Juste avant un `Jump` : machine que le curseur quitte, et sa position
+    /// là-bas (`None` : elle suit, dans un `LeftAt`).
+    Departure {
+        machine: String,
+        at: Option<Spot>,
+    },
+
+    // --- Dans les deux sens ---
+    /// Position du curseur sur la pilotée quittée (`None` : inconnue) : sa
+    /// réponse à `ReleaseAll`, transmise ensuite à la pilotée d'arrivée.
+    LeftAt {
+        at: Option<Spot>,
+    },
 }
 
 impl Message {

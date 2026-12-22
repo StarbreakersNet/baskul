@@ -374,6 +374,20 @@
         "valuePercent": "{value}%",
         "valuePx": "{value} px"
       },
+      "arrival": {
+        "label": "Pointer arrival point",
+        "help": "Optional: a command that runs when the keyboard and mouse arrive on this computer through a shortcut, the menu or “baskul switch”. It receives the position the pointer just left and answers where to put it, within 300 ms. Without an answer, the pointer goes back to its last position. The format is in the README.",
+        "placeholder": "No command",
+        "test": "Try it",
+        "testHint": "Runs the command as if the pointer had just left the center of another computer's screen",
+        "spot": "Answered in {ms} ms: {x} across and {y} down the main screen.",
+        "spotOnDisplay": "Answered in {ms} ms: {x} across and {y} down screen {display}.",
+        "unknownDisplay": "Screen {display} was not found on this computer: the pointer would go back to its last position.",
+        "timeout": "No answer within {ms} ms: the command was stopped.",
+        "noAnswer": "The command gave no point (exit code {code}): the pointer would go back to its last position.",
+        "unreadable": "Unreadable answer: “{output}” (expected X,Y or X,Y SCREEN, between 0 and 1).",
+        "launchFailed": "The command could not be started: {error}"
+      },
       "advanced": {
         "isoSwap": "“²” and “< >” keys",
         "isoSwapHelp": "European (ISO) Mac keyboards swap these two keys compared to a PC keyboard. “Auto” corrects this based on the Mac's keyboard: only change it if they stay swapped.",
@@ -506,7 +520,7 @@
     },
     "transfer": {
       "label": "Export or import",
-      "help": "A JSON file with the settings and profiles, to reuse them on another computer. On import, this computer keeps its role, name, addresses, network adapter and grid; the shared secret comes from the file.",
+      "help": "A JSON file with the settings and profiles, to reuse them on another computer. On import, this computer keeps its role, name, addresses, network adapter, grid and arrival command; the shared secret comes from the file.",
       "export": "Export…",
       "import": "Import…",
       "exported": "Settings exported",
