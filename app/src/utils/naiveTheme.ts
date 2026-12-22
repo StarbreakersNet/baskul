@@ -1,5 +1,5 @@
 import type { GlobalThemeOverrides } from "naive-ui";
-import { withAlpha } from "@/utils/color";
+import { mixRgb, parseColor, rgbaString, withAlpha } from "@/utils/color";
 
 // Identité de Baskul : voir docs/identite.md
 
@@ -40,6 +40,10 @@ function family(name: Family, { color, hover, pressed }: Shades): GlobalThemeOve
 // Accent violet, teinte OKLCH 285° : choisi hors des couleurs d'état (docs/identite.md)
 const ACCENT_LIGHT: Shades = { color: "#745af4", hover: "#8472ff", pressed: "#6445df" };
 const ACCENT_DARK: Shades = { color: "#968cff", hover: "#a6a1ff", pressed: "#8477f1" };
+
+/** Dégradé du logo (brand/tools/marks.py), pour les scènes */
+export const MARK_LIGHT = "#b3aeff";
+export const MARK_DEEP = "#5b36e8";
 
 const LIGHT: GlobalThemeOverrides["common"] = {
   ...family("primary", ACCENT_LIGHT),
@@ -117,9 +121,32 @@ const COMPONENTS: GlobalThemeOverrides = {
   },
 };
 
+// Opaques, contrairement à ceux de Naive : le fond animé se verrait à travers le texte
+function alertColors(common: NonNullable<GlobalThemeOverrides["common"]>) {
+  const card = parseColor(common.cardColor ?? "");
+
+  function tint(color = "", ratio: number) {
+    return rgbaString(mixRgb(card, parseColor(color), ratio), 1);
+  }
+
+  return {
+    borderRadius: PANEL_RADIUS,
+    colorInfo: tint(common.infoColor, 0.1),
+    colorSuccess: tint(common.successColor, 0.1),
+    colorWarning: tint(common.warningColor, 0.1),
+    colorError: tint(common.errorColor, 0.1),
+    borderInfo: `1px solid ${tint(common.infoColor, 0.3)}`,
+    borderSuccess: `1px solid ${tint(common.successColor, 0.3)}`,
+    borderWarning: `1px solid ${tint(common.warningColor, 0.3)}`,
+    borderError: `1px solid ${tint(common.errorColor, 0.3)}`,
+  };
+}
+
 export function themeOverrides(isDark: boolean): GlobalThemeOverrides {
+  const common = { ...COMMON, ...(isDark ? DARK : LIGHT) };
   return {
     ...COMPONENTS,
-    common: { ...COMMON, ...(isDark ? DARK : LIGHT) },
+    Alert: alertColors(common),
+    common,
   };
 }

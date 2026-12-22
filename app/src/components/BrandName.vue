@@ -1,27 +1,28 @@
 <script setup lang="ts">
-import { computed } from "vue";
-import { useThemeVars } from "naive-ui";
+import wordmark from "@/assets/wordmark.svg";
 
-const themeVars = useThemeVars();
+const { height = 17 } = defineProps<{
+  height?: number;
+}>();
 
-// Du survol à l'appui de l'accent : le dégradé du logo, avec les couleurs du thème
-const gradient = computed(
-  () =>
-    `linear-gradient(135deg, ${themeVars.value.primaryColorHover} 0%, ${themeVars.value.primaryColorPressed} 100%)`
-);
+const RATIO = 4.05;
+const MASK = `url("${wordmark}")`;
 </script>
 
 <template>
-  <span class="brand-name">Baskul</span>
+  <span
+    :aria-label="$t('about.baskul')"
+    class="brand-name"
+    role="img"
+    :style="{ width: `${height * RATIO}px`, height: `${height}px` }" />
 </template>
 
 <style lang="scss" scoped>
 .brand-name {
-  background: v-bind(gradient);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  display: inline-block;
+  flex: none;
+  background: currentColor;
+  -webkit-mask: v-bind(MASK) left center / contain no-repeat;
+  mask: v-bind(MASK) left center / contain no-repeat;
 }
 </style>

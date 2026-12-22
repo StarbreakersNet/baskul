@@ -1,4 +1,4 @@
-import type { LayoutMachine } from "@/types/Config";
+import type { Edge, LayoutMachine } from "@/types/Config";
 
 export interface GridCell {
   x: number;
@@ -14,6 +14,20 @@ const NEIGHBORS = [
   [0, 1],
   [0, -1],
 ];
+
+const DIRECTIONS: Record<Edge, [number, number]> = {
+  right: [1, 0],
+  left: [-1, 0],
+  bottom: [0, 1],
+  top: [0, -1],
+};
+
+const OPPOSITE: Record<Edge, Edge> = {
+  right: "left",
+  left: "right",
+  bottom: "top",
+  top: "bottom",
+};
 
 function cellKey(x: number, y: number) {
   return `${x},${y}`;
@@ -71,4 +85,17 @@ export function isolatedMachines(machines: LayoutMachine[]) {
   return machines
     .filter(machine => !reached.has(cellKey(machine.x, machine.y)))
     .map(machine => machine.name);
+}
+
+/** Clé de la case où Baskul placera la prochaine pilotée : même recherche que `free_cell` (core/src/config.rs) */
+export function nextSeat(machines: LayoutMachine[], side: Edge) {
+  const order = [side, OPPOSITE[side], "right", "left", "bottom", "top"] as Edge[];
+  let seat: string | undefined;
+  for (let distance = 1; !seat; distance++) {
+    seat = order
+      .map(edge => DIRECTIONS[edge].map(step => step * distance))
+      .filter(([x, y]) => !machines.some(machine => machine.x === x && machine.y === y))
+      .map(([x, y]) => cellKey(x, y))[0];
+  }
+  return seat;
 }

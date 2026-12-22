@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gridCells, gridColumns, isolatedMachines } from "@/utils/layoutGrid";
+import { gridCells, gridColumns, isolatedMachines, nextSeat } from "@/utils/layoutGrid";
 
 describe("grille des machines", () => {
   it("entoure les machines placées d'une rangée libre", () => {
@@ -22,5 +22,16 @@ describe("grille des machines", () => {
 
   it("ne relie pas deux machines en diagonale", () => {
     expect(isolatedMachines([{ name: "Coin", x: 1, y: 1 }])).toEqual(["Coin"]);
+  });
+
+  it("place la prochaine pilotée comme Baskul : du côté choisi, puis en face, puis plus loin", () => {
+    const right = { name: "a", x: 1, y: 0 };
+    const left = { name: "b", x: -1, y: 0 };
+    const bottom = { name: "c", x: 0, y: 1 };
+    const top = { name: "d", x: 0, y: -1 };
+    expect(nextSeat([], "right")).toBe("1,0");
+    expect(nextSeat([right], "right")).toBe("-1,0");
+    expect(nextSeat([right, left], "right")).toBe("0,1");
+    expect(nextSeat([right, left, bottom, top], "top")).toBe("0,-2");
   });
 });

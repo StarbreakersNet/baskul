@@ -31,5 +31,6 @@ describe("diagnostic réseau", () => {
   it("affiche une décimale sous 10 ms", () => {
     expect(formatMs(1.234)).toBe("1.2");
     expect(formatMs(12.6)).toBe("13");
+    expect(formatMs(6.04, "fr")).toBe("6,0");
   });
 });

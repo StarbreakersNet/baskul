@@ -72,3 +72,10 @@ export function groupByDay(events: ActivityEvent[]): ActivityDay[] {
   }
   return days;
 }
+
+/** Bascules d'une machine à l'autre depuis `time` : les suites regroupées comptent chacune de leurs bascules */
+export function switchesSince(events: ActivityEvent[], time: number) {
+  return events
+    .filter(event => event.kind.startsWith("switched") && event.at >= time)
+    .reduce((sum, event) => sum + event.count, 0);
+}

@@ -95,7 +95,7 @@ function join() {
 }
 
 function openConnection() {
-  router.push({ name: "settings", query: { onglet: "connexion" } });
+  router.push({ name: "settings-machine" });
 }
 
 function startSearching() {
@@ -116,7 +116,7 @@ onBeforeUnmount(stopSearching);
 </script>
 
 <template>
-  <h-card size="small" :title="$t('home.pairing')">
+  <h-card size="small" :title="isPrimary ? $t('home.pairing') : $t('pairing.joinTitle')">
     <transition mode="out-in" name="fade">
       <h-flex v-if="isPrimary" key="primary" :size="12" vertical>
         <h-text depth="3">{{ $t("pairing.primaryText") }}</h-text>

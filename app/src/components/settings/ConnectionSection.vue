@@ -1,15 +1,4 @@
 <script setup lang="ts">
-import {
-  IconActivityHeartbeat,
-  IconBroadcast,
-  IconDeviceLaptop,
-  IconKey,
-  IconNetwork,
-  IconPlugConnected,
-  IconRadar,
-  IconRouter,
-  IconServer,
-} from "@tabler/icons-vue";
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted } from "vue";
 import { useI18n } from "vue-i18n";
 import HButton from "@/components/c/hButton.vue";
@@ -20,26 +9,25 @@ import HSelect from "@/components/c/hSelect.vue";
 import HSwitch from "@/components/c/hSwitch.vue";
 import HTag from "@/components/c/hTag.vue";
 import HText from "@/components/c/hText.vue";
+import SettingGroup from "@/components/SettingGroup.vue";
 import SettingRow from "@/components/SettingRow.vue";
+import LinkPicture from "@/components/settings/LinkPicture.vue";
 import ExpandTransition from "@/components/ExpandTransition.vue";
 import { useCopy } from "@/composables/useCopy";
 import { useNetworkStore } from "@/stores/network";
+import { useSettingsStore } from "@/stores/settings";
 import { hostWithoutDefaultPort } from "@/utils/address";
 import { osLabel } from "@/utils/os";
 import { newSecret } from "@/utils/secret";
 import type { BaskulConfig } from "@/types/Config";
-import type { DaemonInfo } from "@/types/Daemon";
 import type { FoundPrimary } from "@/types/Network";
 
 const config = defineModel<BaskulConfig>("config", { required: true });
 
-const { info } = defineProps<{
-  info: DaemonInfo;
-}>();
-
 const REFRESH_MS = 3000;
 const MIN_SECRET_LENGTH = 12;
 
+const settings = useSettingsStore();
 const networkStore = useNetworkStore();
 const { copy } = useCopy();
 const { t } = useI18n();
@@ -76,7 +64,7 @@ const address = computed(() => {
   const chosen = networkStore.network?.interfaces.find(
     i => i.name === config.value.network.interface
   );
-  return chosen?.addresses[0] ?? info.address ?? "";
+  return chosen?.addresses[0] ?? settings.info?.address ?? "";
 });
 
 function hostOf(primary: FoundPrimary) {
@@ -112,11 +100,10 @@ onBeforeUnmount(stopRefreshing);
 </script>
 
 <template>
-  <div>
-    <h-text depth="3" tag="p">{{ $t("settings.connection.intro") }}</h-text>
+  <setting-group class="connection" :title="$t('settings.connection.title')">
+    <link-picture :address="address" :is-safe="!isSecretTooShort" />
 
     <setting-row
-      :icon="IconServer"
       :help="$t('settings.connection.addressHelp')"
       :label="$t('settings.connection.address')"
       :show="isPrimary && !!address">
@@ -124,7 +111,6 @@ onBeforeUnmount(stopRefreshing);
       <h-button size="small" @click="copy(address)">{{ $t("common.copy") }}</h-button>
     </setting-row>
     <setting-row
-      :icon="IconBroadcast"
       :help="$t('settings.connection.announceHelp')"
       :label="$t('settings.connection.announce')"
       :show="isPrimary">
@@ -132,18 +118,16 @@ onBeforeUnmount(stopRefreshing);
     </setting-row>
 
     <setting-row
-      :icon="IconRadar"
       :help="$t('settings.connection.discoveryHelp')"
       :label="$t('settings.connection.discovery')"
       :show="!isPrimary">
       <h-switch v-model:value="config.network.discovery" />
     </setting-row>
     <setting-row
-      :icon="IconDeviceLaptop"
       :help="$t('settings.connection.foundHelp')"
       :label="$t('settings.connection.found')"
       :show="!isPrimary && config.network.discovery">
-      <div class="connection-found">
+      <div>
         <expand-transition>
           <h-text v-if="!primaries.length" depth="3" tag="div">
             {{ $t("settings.connection.searching") }}
@@ -175,13 +159,12 @@ onBeforeUnmount(stopRefreshing);
       </div>
     </setting-row>
     <setting-row
-      :icon="IconPlugConnected"
       :help="$t('settings.connection.connectHelp')"
       :label="$t('settings.connection.connect')"
       :show="!isPrimary">
       <h-input
         v-model:value="config.network.connect"
-        class="mono"
+        class="mono setting-field"
         :input-props="{ spellcheck: false, autocomplete: 'off' }"
         :placeholder="
           config.network.discovery
@@ -192,12 +175,11 @@ onBeforeUnmount(stopRefreshing);
     </setting-row>
 
     <setting-row
-      :icon="IconKey"
       :help="$t('settings.connection.secretHelp')"
       :label="$t('settings.connection.secret')">
       <h-input
         v-model:value="config.network.secret"
-        class="mono"
+        class="mono setting-field"
         :input-props="{ spellcheck: false, autocomplete: 'off' }"
         :status="isSecretTooShort ? 'error' : undefined" />
       <h-button size="small" @click="copy(config.network.secret)">{{ $t("common.copy") }}</h-button>
@@ -212,43 +194,36 @@ onBeforeUnmount(stopRefreshing);
       </h-popconfirm>
     </setting-row>
     <setting-row
-      :icon="IconNetwork"
       :help="$t('settings.connection.interfaceHelp')"
       :label="$t('settings.connection.interface')">
       <h-select
         v-model:value="config.network.interface"
-        class="connection-select"
+        class="setting-field"
         :options="interfaceOptions" />
     </setting-row>
     <setting-row
-      :icon="IconRouter"
       :help="$t('settings.connection.listenHelp')"
       :label="$t('settings.connection.listen')"
       :show="isPrimary">
       <h-input
         v-model:value="config.network.listen"
-        class="mono"
+        class="mono setting-field"
         :input-props="{ spellcheck: false }" />
     </setting-row>
     <setting-row
-      :icon="IconActivityHeartbeat"
       :help="$t('settings.connection.activityHelp')"
       :label="$t('settings.connection.activity')">
       <h-switch v-model:value="config.activity.mirror" />
     </setting-row>
-  </div>
+  </setting-group>
 </template>
 
 <style lang="scss" scoped>
-.connection-found {
-  width: 100%;
+.connection {
+  margin-top: 16px;
 }
 
 .connection-primary {
   padding: 3px 0;
-}
-
-.connection-select {
-  min-width: 260px;
 }
 </style>

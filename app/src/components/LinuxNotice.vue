@@ -17,6 +17,6 @@ const os = inject(OS_KEY);
 
 <style lang="scss" scoped>
 .linux-notice {
-  padding: 8px 0 4px;
+  padding-bottom: 16px;
 }
 </style>

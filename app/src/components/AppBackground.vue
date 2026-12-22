@@ -9,7 +9,7 @@ import {
   type BackgroundPalette,
   type DotInput,
 } from "@/utils/backgroundPatterns";
-import { gradientAt, parseColor, rgbaString, rotateHue } from "@/utils/color";
+import { gradientAt, isDarkColor, parseColor, rgbaString, rotateHue } from "@/utils/color";
 
 const {
   pattern,
@@ -37,10 +37,7 @@ const themeVars = useThemeVars();
 const backgroundTuning = useBackgroundTuningStore();
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-const isDark = computed(() => {
-  const [r, g, b] = parseColor(themeVars.value.bodyColor);
-  return r + g + b < 384;
-});
+const isDark = computed(() => isDarkColor(themeVars.value.bodyColor));
 
 let palette = readPalette();
 let frameId = 0;
