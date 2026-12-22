@@ -40,6 +40,7 @@ import { useSceneColors } from "@/composables/useSceneColors";
 import { useSettingsStore } from "@/stores/settings";
 import { useStatusStore } from "@/stores/status";
 import { useUpdateStore } from "@/stores/update";
+import { hostOs } from "@/utils/os";
 
 const { collapsed, collapsedWidth } = defineProps<{
   /** Icônes seules */
@@ -48,6 +49,7 @@ const { collapsed, collapsedWidth } = defineProps<{
 }>();
 
 const ICON_SIZE = 20;
+const isMacos = hostOs() === "macos";
 
 const settings = useSettingsStore();
 const statusStore = useStatusStore();
@@ -135,8 +137,8 @@ onBeforeUnmount(() => resizeObserver?.disconnect());
 </script>
 
 <template>
-  <div :class="['side-menu', { 'side-menu--collapsed': collapsed }]">
-    <div class="side-menu-brand">
+  <div :class="['side-menu', { 'side-menu--collapsed': collapsed, 'side-menu--macos': isMacos }]">
+    <div class="side-menu-brand" data-tauri-drag-region="deep">
       <img alt="" class="side-menu-logo" :src="logo" />
       <transition name="fade">
         <brand-name v-if="!collapsed" />
@@ -319,6 +321,11 @@ onBeforeUnmount(() => resizeObserver?.disconnect());
     background: v-bind("themeVars.dividerColor");
     font-size: 0;
   }
+}
+
+// Les boutons de la fenêtre sont posés en haut du menu
+.side-menu--macos .side-menu-brand {
+  padding-top: 40px;
 }
 
 .side-menu-mini-enter-active,

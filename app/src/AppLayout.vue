@@ -25,6 +25,7 @@ import SaveBar from "@/components/SaveBar.vue";
 import SideMenu from "@/components/SideMenu.vue";
 import StatusBadge from "@/components/StatusBadge.vue";
 import UpdateBanner from "@/components/UpdateBanner.vue";
+import WindowControls from "@/components/WindowControls.vue";
 import { useAppShortcuts } from "@/composables/useAppShortcuts";
 import { registerMessageApi } from "@/composables/useAppMessage";
 import { useMediaQuery } from "@/composables/useMediaQuery";
@@ -34,7 +35,7 @@ import { useStatusStore } from "@/stores/status";
 import { OS_KEY, ROLE_KEY } from "@/utils/injectionKeys";
 import { withAlpha } from "@/utils/color";
 import { PANEL_RADIUS } from "@/utils/naiveTheme";
-import { osLabel } from "@/utils/os";
+import { hostOs, osLabel } from "@/utils/os";
 import type { BaskulConfig } from "@/types/Config";
 import type { HLayoutContentInst } from "@/types/components/c/hLayoutContent";
 
@@ -43,7 +44,8 @@ const { background } = defineProps<{
 }>();
 
 const SIDER_WIDTH = 204;
-const SIDER_COLLAPSED_WIDTH = 64;
+// macOS : place pour les boutons de la fenêtre, posés sur le menu
+const SIDER_COLLAPSED_WIDTH = hostOs() === "macos" ? 76 : 64;
 
 registerMessageApi(useMessage());
 
@@ -159,7 +161,7 @@ onMounted(async () => {
     </h-layout-sider>
 
     <div class="app-main">
-      <header class="app-header">
+      <header class="app-header" data-tauri-drag-region="deep">
         <div class="app-frame app-bar">
           <transition mode="out-in" name="fade">
             <h1 :key="route.meta.title" class="app-title">
@@ -176,6 +178,7 @@ onMounted(async () => {
                 :status="statusStore.status" />
             </div>
           </transition>
+          <window-controls />
         </div>
       </header>
 
@@ -255,16 +258,12 @@ $gap: variables.$panel-gap;
   flex-direction: column;
   box-sizing: border-box;
   min-width: 0;
-  padding: $gap 0 0 20px;
+  padding-left: 20px;
 }
 
 .app-header {
   flex: none;
-  box-sizing: border-box;
-  width: 100%;
-  max-width: 1080px;
-  margin: 0 auto;
-  padding-right: $gap;
+  padding: $gap $gap 0 0;
 }
 
 .app-bar {
@@ -273,7 +272,7 @@ $gap: variables.$panel-gap;
   align-items: center;
   box-sizing: border-box;
   height: variables.$bar-height;
-  padding: 0 12px 0 18px;
+  padding-left: 18px;
   border: 1px solid v-bind("themeVars.dividerColor");
   border-radius: v-bind(PANEL_RADIUS);
   background: v-bind(frameColor);
@@ -305,6 +304,7 @@ $gap: variables.$panel-gap;
   gap: 10px;
   align-items: center;
   min-width: 0;
+  margin-right: 12px;
   margin-left: auto;
 }
 

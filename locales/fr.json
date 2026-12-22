@@ -96,6 +96,12 @@
       "starting": "Démarrage…",
       "restarting": "Redémarrage…"
     },
+    "window": {
+      "minimize": "Réduire",
+      "maximize": "Agrandir",
+      "restore": "Restaurer",
+      "close": "Fermer"
+    },
     "layout": {
       "offlineTitle": "Baskul n'est pas lancé",
       "offlineText": "Cette page s'affiche dès que Baskul fonctionne.",

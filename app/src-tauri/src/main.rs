@@ -226,7 +226,10 @@ fn show_settings(app: &AppHandle, welcome: bool) {
                 log::error!("fenêtre de réglages absente de la configuration de l'app");
                 return;
             };
-            match WebviewWindowBuilder::from_config(&handle, &config).and_then(|b| b.build()) {
+            // La fenêtre dessine sa barre et ses boutons, sauf sur macOS où ceux du système restent
+            let built = WebviewWindowBuilder::from_config(&handle, &config)
+                .and_then(|b| b.decorations(cfg!(target_os = "macos")).build());
+            match built {
                 Ok(w) => {
                     let _ = w.show();
                     let _ = w.set_focus();

@@ -96,6 +96,12 @@
       "starting": "Starting…",
       "restarting": "Restarting…"
     },
+    "window": {
+      "minimize": "Minimize",
+      "maximize": "Maximize",
+      "restore": "Restore",
+      "close": "Close"
+    },
     "layout": {
       "offlineTitle": "Baskul is not running",
       "offlineText": "This page appears as soon as Baskul is running.",

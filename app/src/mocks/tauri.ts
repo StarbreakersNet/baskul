@@ -502,6 +502,10 @@ function handle(state: MockState, cmd: string, args: InvokeArgs | undefined): un
     "plugin:dialog|open": () => null,
     "open_config_file": () => null,
     "open_log_file": () => null,
+    "plugin:window|is_maximized": () => false,
+    "plugin:window|minimize": () => null,
+    "plugin:window|toggle_maximize": () => null,
+    "plugin:window|close": () => null,
     "plugin:app|version": () => VERSION,
     "plugin:opener|open_url": () => window.open(String(payload.url), "_blank") && null,
   };
@@ -510,6 +514,29 @@ function handle(state: MockState, cmd: string, args: InvokeArgs | undefined): un
     console.warn(`Faux backend : commande inconnue ${cmd}`, args);
   }
   return command ? command() : null;
+}
+
+// Les boutons de macOS sont ceux du système : dessinés ici pour voir la place qu'ils prennent
+function drawTrafficLights() {
+  const lights = document.createElement("div");
+  lights.style.cssText =
+    "position: fixed; top: 24px; left: 23px; z-index: 200; width: 54px; height: 14px; pointer-events: none;" +
+    ["#ff5f57", "#febc2e", "#28c840"]
+      .map(
+        (color, index) =>
+          `radial-gradient(circle 6px at ${7 + index * 20}px 7px, ${color} 96%, transparent)`
+      )
+      .join()
+      .replace(/^/, " background: ");
+  document.body.append(lights);
+}
+
+function mockSystem(os: string) {
+  const agents: Record<string, string> = { windows: "Windows", macos: "Mac", linux: "Linux" };
+  Object.defineProperty(navigator, "userAgent", { value: agents[os] });
+  if (os === "macos") {
+    drawTrafficLights();
+  }
 }
 
 export function installTauriMock() {
@@ -527,6 +554,7 @@ export function installTauriMock() {
     updateAllStartedAt: null,
   };
   state.profiles = { Bureau: copyAsJson(state.config) };
+  mockSystem(osFromUrl(role));
   mockWindows("main");
   mockIPC((cmd, args) => handle(state, cmd, args), { shouldMockEvents: true });
 }

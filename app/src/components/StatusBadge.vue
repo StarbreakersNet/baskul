@@ -49,7 +49,7 @@ const badgeText = computed(() => {
 </template>
 
 <style lang="scss" scoped>
-$text-max-width: min(240px, 32vw);
+$text-max-width: clamp(150px, 100vw - 490px, 240px);
 
 .status-badge {
   max-width: 100%;
@@ -80,6 +80,7 @@ $text-max-width: min(240px, 32vw);
   display: inline-block;
   max-width: $text-max-width;
   overflow: hidden;
+  line-height: 1.6;
   text-overflow: ellipsis;
   white-space: nowrap;
   vertical-align: middle;
