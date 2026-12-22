@@ -15,6 +15,7 @@ Et :
 - Rayons : ceux du thème Naive UI, jamais recopiés en SCSS. `v-bind("themeVars.borderRadius")` (ou `borderRadiusSmall`) avec `useThemeVars()` ; pour le rayon des panneaux flottants, qui n'est pas dans les variables communes, `PANEL_RADIUS` de `utils/naiveTheme.ts`.
 - Couleurs : celles du thème Naive UI, avec `useThemeVars()` et `v-bind()` dans le style. Pas de couleur en dur qui ne marche que dans un thème. Une teinte de la couleur d'accent s'écrit `color-mix(in srgb, v-bind("colors.accent") variables.$accent-tint, transparent)`.
 - Couleurs de l'identité que Naive UI ne dessine pas (nom en dégradé, fond animé) : calculées depuis le thème (`withAlpha`, `rotateHue` de `utils/color.ts`), jamais de variable CSS à part. Voir [`docs/identite.md`](../identite.md).
+- **Le document ne défile jamais, seules les zones prévues défilent**, avec la barre de Naive UI : `:native-scrollbar="false"` sur un composant de layout qui défile, `NScrollbar` (dans un wrapper) ailleurs, jamais un simple `overflow: auto`. Dans une colonne flex, les parents d'une zone qui défile ont `min-height: 0`, sinon elle grandit au lieu de défiler.
 - `scoped` toujours. Les classes partagées vivent dans `assets/main.scss`.
 - Un `<style>` non scoped dans un composant ne sert qu'à cibler du contenu téléporté hors du composant (menu déroulant, modale), avec un commentaire qui le dit.
 - `:deep()` sert dans les wrappers à ajuster l'intérieur d'un composant Naive UI. Ailleurs, c'est le signe qu'il manque une prop ou une variante au wrapper.
