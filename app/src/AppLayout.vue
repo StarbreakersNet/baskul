@@ -3,7 +3,6 @@ import {
   computed,
   onMounted,
   provide,
-  ref,
   useTemplateRef,
   watch,
   type ComponentPublicInstance,
@@ -33,7 +32,6 @@ import { useSettingsStore } from "@/stores/settings";
 import { useBackgroundTuningStore } from "@/stores/backgroundTuning";
 import { useStatusStore } from "@/stores/status";
 import { OS_KEY, ROLE_KEY } from "@/utils/injectionKeys";
-import { readLocalFlag, writeLocalFlag } from "@/utils/localSetting";
 import { withAlpha } from "@/utils/color";
 import { PANEL_RADIUS } from "@/utils/naiveTheme";
 import { osLabel } from "@/utils/os";
@@ -44,7 +42,6 @@ const { background } = defineProps<{
   background: BaskulConfig["ui"]["background"];
 }>();
 
-const SIDER_FOLDED_KEY = "baskul.siderFolded";
 const SIDER_WIDTH = 204;
 const SIDER_COLLAPSED_WIDTH = 64;
 
@@ -69,9 +66,7 @@ provide(
   computed(() => settings.info?.os ?? "")
 );
 
-const isNarrow = useMediaQuery("(max-width: 820px)");
-const isFolded = ref(readLocalFlag(SIDER_FOLDED_KEY, false));
-const isCollapsed = computed(() => isNarrow.value || isFolded.value);
+const isNarrow = useMediaQuery("(max-width: 859px)");
 const contentRef = useTemplateRef<HLayoutContentInst>("contentRef");
 const statusBadgeRef = useTemplateRef<ComponentPublicInstance>("statusBadgeRef");
 
@@ -107,11 +102,6 @@ const pulseColor = computed(() => {
 const isWaitingForDaemon = computed(
   () => route.meta.needsDaemon && statusStore.phase !== "ready" && !isRestarting.value
 );
-
-function setFolded(value: boolean) {
-  isFolded.value = value;
-  writeLocalFlag(SIDER_FOLDED_KEY, value);
-}
 
 function confirmClose(close: () => void) {
   dialog.warning({
@@ -159,16 +149,13 @@ onMounted(async () => {
   <h-layout has-sider position="absolute">
     <h-layout-sider
       class="app-frame app-sider"
-      :collapsed="isCollapsed"
+      :collapsed="isNarrow"
       :collapsed-width="SIDER_COLLAPSED_WIDTH"
       collapse-mode="width"
       :native-scrollbar="false"
-      :show-trigger="isNarrow ? false : 'arrow-circle'"
       :theme-overrides="{ siderColor: frameColor }"
-      :width="SIDER_WIDTH"
-      @collapse="setFolded(true)"
-      @expand="setFolded(false)">
-      <side-menu :collapsed="isCollapsed" :collapsed-width="SIDER_COLLAPSED_WIDTH" />
+      :width="SIDER_WIDTH">
+      <side-menu :collapsed="isNarrow" :collapsed-width="SIDER_COLLAPSED_WIDTH" />
     </h-layout-sider>
 
     <div class="app-main">

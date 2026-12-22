@@ -95,7 +95,7 @@ Les cartes, la barre latérale et la barre du haut sont des panneaux détachés 
 
 Structure de `AppLayout.vue` : un `h-layout` avec la barre latérale (`SideMenu.vue`) et une colonne : la barre du haut (`.app-bar` : titre de la page, machine, profil et état), puis la zone qui défile (`h-layout-content`). Le contenu s'efface sous la barre en défilant (`mask-image`). La zone va jusqu'au bord droit de la fenêtre : la barre de défilement passe à côté des cartes. La barre d'enregistrement (`SaveBar.vue`) flotte en bas, seulement quand des réglages sont modifiés.
 
-- Barre latérale : 204 px, ou 64 px avec les icônes seules, au choix ou quand la fenêtre fait 820 px ou moins.
+- Barre latérale : 204 px, ou 64 px avec les icônes seules quand la fenêtre fait moins de 860 px.
 - Contenu : 1080 px de large au plus, centré.
 - Journal : la page tient dans la fenêtre et seules les lignes défilent (`meta.isFilled` de la route, `is-filled` de `h-card` et de `h-log`).
 
