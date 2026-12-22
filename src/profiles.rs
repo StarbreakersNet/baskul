@@ -88,10 +88,16 @@ pub fn with_settings(cfg: &Config, settings: &Map<String, Value>) -> Result<Conf
     serde_json::from_value(Value::Object(all)).map_err(|e| format!("profil invalide : {e}"))
 }
 
+/// Réglages d'un profil, avec la valeur par défaut de ceux ajoutés à Baskul depuis son enregistrement.
+fn complete(cfg: &Config, settings: &Map<String, Value>) -> Result<Map<String, Value>, String> {
+    settings_of(&with_settings(cfg, settings)?)
+}
+
 /// Nom du profil identique aux réglages actuels, s'il y en a un.
 pub fn active(profiles: &[Profile], cfg: &Config) -> Option<String> {
     let current = settings_of(cfg).ok()?;
-    profiles.iter().find(|p| p.settings == current).map(|p| p.name.clone())
+    let is_current = |p: &&Profile| complete(cfg, &p.settings).is_ok_and(|settings| settings == current);
+    profiles.iter().find(is_current).map(|p| p.name.clone())
 }
 
 /// Liste des profils et profil actif.
@@ -184,6 +190,18 @@ mod tests {
         ];
         assert_eq!(active(&profiles, &cfg), Some("Normal".into()));
         assert_eq!(active(&profiles, &slow), Some("Lent".into()));
+    }
+
+    #[test]
+    fn a_profile_saved_before_a_new_setting_stays_active() {
+        let cfg = config();
+        let mut settings = settings_of(&cfg).unwrap();
+        settings["activity"].as_object_mut().unwrap().remove("programs");
+        let profiles = [Profile { name: "Ancien".into(), settings }];
+        assert_eq!(active(&profiles, &cfg), Some("Ancien".into()));
+        let mut other = cfg.clone();
+        other.activity.programs = vec!["Veyra".into()];
+        assert_eq!(active(&profiles, &other), None);
     }
 
     #[test]

@@ -189,11 +189,14 @@ pub struct ActivityCfg {
     /// "actif" dans les messageries) tant que l'utilisateur l'est sur une
     /// autre.
     pub mirror: bool,
+    /// Programmes de la principale qui, au premier plan, comptent comme une
+    /// activité sans clavier ni souris (console vue par un boîtier de capture…).
+    pub programs: Vec<String>,
 }
 
 impl Default for ActivityCfg {
     fn default() -> Self {
-        ActivityCfg { mirror: true }
+        ActivityCfg { mirror: true, programs: Vec::new() }
     }
 }
 
@@ -502,6 +505,8 @@ pub struct Settings {
     pub clipboard: ClipboardCfg,
     /// Cette machine reste active tant que l'utilisateur l'est sur une autre.
     pub mirror_activity: bool,
+    /// Programmes qui comptent comme une activité au premier plan.
+    pub activity_programs: Vec<String>,
     /// Commande lancée quand le clavier et la souris arrivent ici.
     pub arrival_command: Option<String>,
     /// Sans bulle d'arrivée quand cette commande a placé le curseur.
@@ -588,13 +593,7 @@ impl Config {
             secret,
             layout,
             edge_switching: self.screen.edge_switching,
-            pause_edges_for: self
-                .screen
-                .pause_edges_for
-                .iter()
-                .map(|p| p.trim().to_string())
-                .filter(|p| !p.is_empty())
-                .collect(),
+            pause_edges_for: program_names(&self.screen.pause_edges_for),
             secondary_position: self.screen.secondary_position.into(),
             corner_size: self.screen.corner_size.max(0),
             mouse_speed: self.mouse.speed,
@@ -605,6 +604,7 @@ impl Config {
             remap,
             clipboard: self.clipboard.clone(),
             mirror_activity: self.activity.mirror,
+            activity_programs: program_names(&self.activity.programs),
             arrival_command: Some(self.arrival.command.trim().to_string()).filter(|c| !c.is_empty()),
             arrival_hides_bubble: self.arrival.hide_bubble,
             check_updates: self.updates.check,
@@ -616,6 +616,10 @@ impl Config {
             log_level,
         })
     }
+}
+
+fn program_names(list: &[String]) -> Vec<String> {
+    list.iter().map(|p| p.trim().to_string()).filter(|p| !p.is_empty()).collect()
 }
 
 impl LayoutCfg {
@@ -1061,6 +1065,12 @@ skip_sensitive = true
 # "actif" dans Teams, Discord, Slack…). Quand vous vous absentez, toutes
 # les machines le voient.
 mirror = true
+# (Machine principale) Programmes qui comptent comme une activité : tant que
+# l'un d'eux est au premier plan, toutes les machines restent actives, même
+# sans clavier ni souris (image d'une console reçue par un boîtier de
+# capture…). Nom de l'exécutable ou de l'app, sans tenir compte des majuscules
+# ni de ".exe". Exemple : ["Veyra"]
+programs = []
 
 [arrival]
 # Commande facultative qui choisit où le curseur arrive sur cette machine,
@@ -1169,6 +1179,14 @@ mod tests {
             .unwrap();
         assert!(s.edge_switching);
         assert!(s.switch_hotkey.is_some() && s.return_hotkey.is_some());
+    }
+
+    #[test]
+    fn activity_programs_are_optional_and_trimmed() {
+        let base = "role = \"primary\"\n[network]\nsecret = \"abcd-efgh-jkmn-pqrs\"\n[activity]\nmirror = false\n";
+        let programs = |text: &str| Config::parse(text).unwrap().validate().unwrap().activity_programs;
+        assert!(programs(base).is_empty());
+        assert_eq!(programs(&format!("{base}programs = [\" Veyra \", \"\"]\n")), ["Veyra"]);
     }
 
     #[test]

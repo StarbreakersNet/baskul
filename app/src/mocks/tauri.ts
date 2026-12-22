@@ -111,7 +111,7 @@ function defaultConfig(role: Role): BaskulConfig {
       max_files_mb: 100,
       skip_sensitive: true,
     },
-    activity: { mirror: true },
+    activity: { mirror: true, programs: [] },
     arrival: { command: "", hide_bubble: false },
     hotkeys: {
       switch_to_secondary: "Shift+F12",

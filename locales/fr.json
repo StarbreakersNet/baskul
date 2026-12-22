@@ -245,6 +245,8 @@
         "listenHelp": "Adresse et port où se connectent les pilotées. Rarement à changer.",
         "activity": "Activité partagée",
         "activityHelp": "Cette machine reste active tant que vous l'êtes sur une autre : pas de veille de l'écran ni d'économiseur, statut \"actif\" dans Teams, Discord… Quand vous vous absentez, elle le voit aussi. À activer sur chaque machine.",
+        "activityPrograms": "Programmes qui comptent comme une activité",
+        "activityProgramsHelp": "Tant que l'un d'eux est au premier plan sur cette machine (console vue par un boîtier de capture…), toutes les machines restent actives, même sans clavier ni souris. Nom de l'exécutable ou de l'app.",
         "announce": "Annoncer sur le réseau local",
         "announceHelp": "Découverte automatique (Bonjour) : les pilotées trouvent cette machine sans adresse à saisir.",
         "discovery": "Recherche automatique",
@@ -451,7 +453,9 @@
       "pause": {
         "label": "Programmes qui suspendent les bords",
         "help": "Tant que l'un d'eux est au premier plan sur cette machine (un jeu qui capture la souris…), le curseur ne change pas de machine par les bords. Nom de l'exécutable ou de l'app.",
-        "placeholder": "Ajouter",
+        "placeholder": "Ajouter"
+      },
+      "programs": {
         "addForeground": "Ajouter \"{name}\"",
         "addForegroundHint": "Dernier programme utilisé"
       },
