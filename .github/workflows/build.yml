@@ -76,10 +76,10 @@ jobs:
           node-version: 22
           cache: yarn
           cache-dependency-path: app/yarn.lock
-      - uses: awalsh128/cache-apt-pkgs-action@v1
-        with:
-          packages: libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libxdo-dev libssl-dev libayatana-appindicator3-dev
-          version: 1
+      # Sans apt-get update, la liste de paquets de l'image peut viser des versions retirées des dépôts (404)
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libxdo-dev libssl-dev libayatana-appindicator3-dev
       - run: ./scripts/build-linux.sh
       # L'app Tauri n'est compilable que sur un système avec WebKitGTK : son lint est ici
       - run: cargo clippy -p baskul --features custom-protocol -- -D warnings
