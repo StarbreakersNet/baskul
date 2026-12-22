@@ -94,10 +94,10 @@ const DARK: GlobalThemeOverrides["common"] = {
   scrollbarColorHover: "rgba(160, 170, 255, 0.4)",
 };
 
-/** Rayon des panneaux flottants : cartes et cadre de la fenêtre (AppLayout.vue) */
+/** Rayon des cartes, posées sur le fond de la fenêtre */
 export const PANEL_RADIUS = "16px";
 
-// Le fond de la fenêtre apparaît entre les panneaux ; la couleur du cadre est posée par AppLayout.vue
+// Le fond de la fenêtre apparaît entre les cartes ; la couleur du cadre est posée par AppLayout.vue
 const COMPONENTS: GlobalThemeOverrides = {
   Layout: {
     color: "transparent",

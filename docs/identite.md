@@ -89,41 +89,39 @@ L'interface dessine ce qu'elle règle, avec les pièces du logo (`components/sce
 - Un dessin montre toujours l'état ou le réglage réel, jamais un exemple figé.
 - Le mouvement s'arrête si le système demande moins de mouvement (`prefers-reduced-motion`).
 
-## Panneaux flottants
+## Fenêtre
 
-Les cartes, la barre latérale et la barre du haut sont des panneaux détachés du fond et des bords de la fenêtre. Naive UI garde son apparence : le style ne touche que le rayon, l'espacement et, avec le fond animé, l'opacité et le flou des deux barres.
+La forme des applications d'Apple, et de Miroar : la barre latérale prend toute la hauteur, collée au bord gauche ; la barre du haut va jusqu'au bord droit. Un trait les sépare du contenu, sans coin arrondi ni ombre. Seules les cartes de la page sont détachées, au-dessus du fond animé.
 
-Structure de `AppLayout.vue` : un `h-layout` avec la barre latérale (`SideMenu.vue`) et une colonne : la barre du haut (`.app-bar` : titre de la page, machine, profil et état), puis la zone qui défile (`h-layout-content`). Le contenu s'efface sous la barre en défilant (`mask-image`). La zone va jusqu'au bord droit de la fenêtre : la barre de défilement passe à côté des cartes. La barre d'enregistrement (`SaveBar.vue`) flotte en bas, seulement quand des réglages sont modifiés.
+Structure de `AppLayout.vue` : un `h-layout` avec la barre latérale (`SideMenu.vue`) et une colonne : la barre du haut (`.app-bar` : titre de la page, machine, profil et état), puis la zone qui défile (`h-layout-content`). La zone va jusqu'au bord droit de la fenêtre : la barre de défilement passe à côté des cartes. La barre d'enregistrement (`SaveBar.vue`) flotte en bas, seulement quand des réglages sont modifiés.
 
-- Barre latérale : 204 px, ou 64 px avec les icônes seules quand la fenêtre fait moins de 860 px.
-- Contenu : 1080 px de large au plus, centré. La barre du haut va jusqu'au bord droit, où sont les boutons de la fenêtre.
+- Barre latérale : 204 px, ou 64 px avec les icônes seules quand la fenêtre fait moins de 860 px. Dans une fenêtre basse, seules ses entrées défilent : le logo, les boutons de la fenêtre et le pied restent en place.
+- Contenu : 1080 px de large au plus, centré.
 - Journal : la page tient dans la fenêtre et seules les lignes défilent (`meta.isFilled` de la route, `is-filled` de `h-card` et de `h-log`).
 
 | | Valeur | Où |
 |---|---|---|
-| Rayon | 16 px | `PANEL_RADIUS` (`naiveTheme.ts`) : `Card.borderRadius` et les deux barres |
-| Couleur | Celle des cartes (`cardColor`). Les deux barres deviennent translucides quand le fond animé est actif ; les cartes de la page restent opaques | `frameColor` (`AppLayout.vue`), par les `theme-overrides` de la barre latérale et le style de `.app-bar` |
-| Flou | Les deux barres floutent ce qui passe dessous (`backdrop-filter`) | `.app-frame` (`AppLayout.vue`) |
-| Bord | Celui de Naive UI (`dividerColor`) | Thème par défaut |
-| Écart | 12 px entre les panneaux et avec les bords de la fenêtre | `$panel-gap` (`variables.scss`) |
-
-- Naive UI ne trace le bord de la barre latérale que d'un côté (`bordered`) : `AppLayout.vue` le trace sur les quatre, avec la couleur du thème (`var(--n-border-color)`).
+| Barre latérale | Couleur des cartes (`cardColor`) | `siderColor` (`AppLayout.vue`) |
+| Barre du haut | Couleur de la page (`bodyColor`), 52 px de haut | `barColor` (`AppLayout.vue`), `$bar-height` (`variables.scss`) |
+| Fond animé actif | Les deux barres deviennent translucides et floutent ce qui passe dessous ; les cartes restent opaques | `frameOpacity`, `.app-frame` (`AppLayout.vue`) |
+| Rayon des cartes | 16 px | `PANEL_RADIUS` (`naiveTheme.ts`) |
+| Écart | 16 px autour des cartes et aux bords de la barre du haut | `$page-padding` (`variables.scss`) |
 
 ### Boutons de la fenêtre
 
-La fenêtre n'a pas de barre de titre : la barre du haut, l'espace au-dessus d'elle et le haut du menu servent à la déplacer (`data-tauri-drag-region`), un double-clic l'agrandit.
+La fenêtre n'a pas de barre de titre : la barre du haut et le haut du menu servent à la déplacer (`data-tauri-drag-region`), un double-clic l'agrandit.
 
 | Système | Boutons | Où |
 |---|---|---|
-| Windows | Réduire, agrandir, fermer, sur toute la hauteur de la barre ; "Fermer" rouge au survol et cliquable jusqu'au coin de la fenêtre | `WindowControls.vue` |
+| Windows | Réduire, agrandir, fermer, sur toute la hauteur de la barre, jusqu'au coin de la fenêtre ; "Fermer" rouge au survol | `WindowControls.vue` |
 | Linux | Ronds. Le bureau décide des boutons, de leur ordre et de leur côté : à droite dans la barre du haut, à gauche en haut du menu | `gtk-decoration-layout` (GNOME, KDE…), lu par `window_button_layout` à l'ouverture et à chaque retour sur la fenêtre ; `stores/windowButtons.ts`, `WindowControls.vue` |
-| macOS | Ceux du système, posés en haut du menu (76 px de large une fois réduit) | `trafficLightPosition` (`tauri.conf.json`), `.side-menu--topped` |
+| macOS | Ceux du système, posés en haut du menu (84 px de large une fois réduit) | `trafficLightPosition` (`tauri.conf.json`), `.side-menu--topped` |
 
 `show_settings` (`app/src-tauri/src/main.rs`) retire les décorations du système, sauf sur macOS.
 
 ## Fond animé
 
-Une grille de points derrière les panneaux, que du bruit simplex fait grossir et s'allumer par vagues. L'utilisateur choisit le motif dans Réglages → Interface (`ui.background` de `config.toml`) :
+Une grille de points derrière les cartes, que du bruit simplex fait grossir et s'allumer par vagues. L'utilisateur choisit le motif dans Réglages → Interface (`ui.background` de `config.toml`) :
 
 | Motif | Valeur | Rendu |
 |---|---|---|
@@ -144,11 +142,11 @@ Une grille de points derrière les panneaux, que du bruit simplex fait grossir e
 ## Formes et texte
 
 - Police du système (`system-ui`, San Francisco, Segoe UI) ; police à chasse fixe du système pour les adresses, les secrets et le journal.
-- Rayons : 16 px pour les panneaux, 10 px par défaut, 8 px pour les boutons, 6 px pour les étiquettes.
+- Rayons : 16 px pour les cartes, 10 px par défaut, 8 px pour les boutons, 6 px pour les étiquettes.
 - Un réglage (`SettingRow`) : le nom et son aide à gauche, le champ aligné à droite, sans icône. Les réglages d'un même sujet sont dans une carte (`SettingGroup`), sous leur dessin.
 - Icônes Tabler, réservées au menu, aux boutons et aux dessins.
 
 ## Dans le code
 
 - Une couleur vient du thème (`useThemeVars()`), ou s'en calcule (`withAlpha`, `rotateHue`, `color-mix`) ; jamais en dur, jamais de variable CSS à part.
-- Le fond de `NLayout` est transparent : le fond animé apparaît entre les panneaux. Sans lui, c'est le fond du thème (`bodyColor`).
+- Le fond de `NLayout` est transparent : le fond animé apparaît entre les cartes. Sans lui, c'est le fond du thème (`bodyColor`).

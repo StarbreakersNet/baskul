@@ -31,12 +31,14 @@ import HBadge from "@/components/c/hBadge.vue";
 import HButton from "@/components/c/hButton.vue";
 import HIcon from "@/components/c/hIcon.vue";
 import HMenu from "@/components/c/hMenu.vue";
+import HScrollbar from "@/components/c/hScrollbar.vue";
 import HTooltip from "@/components/c/hTooltip.vue";
 import BrandName from "@/components/BrandName.vue";
 import MiniDesk from "@/components/MiniDesk.vue";
 import WindowControls from "@/components/WindowControls.vue";
 import logo from "@/assets/logo.svg";
 import { useExternalLink } from "@/composables/useExternalLink";
+import { useMediaQuery } from "@/composables/useMediaQuery";
 import { useSceneColors } from "@/composables/useSceneColors";
 import { useSettingsStore } from "@/stores/settings";
 import { useStatusStore } from "@/stores/status";
@@ -62,6 +64,7 @@ const colors = useSceneColors();
 const { reportIssue } = useExternalLink();
 const { t } = useI18n();
 
+const isTall = useMediaQuery("(min-height: 720px)");
 const entriesRef = useTemplateRef<HTMLElement>("entriesRef");
 const pillTop = ref<number>();
 
@@ -70,7 +73,7 @@ let resizeObserver: ResizeObserver | undefined;
 const isPrimary = computed(() => settings.config?.role !== "secondary");
 const version = computed(() => settings.info?.version ?? statusStore.status?.version ?? "");
 const showMini = computed(
-  () => !collapsed && route.name !== "home" && statusStore.phase === "ready"
+  () => !collapsed && isTall.value && route.name !== "home" && statusStore.phase === "ready"
 );
 const readyVersion = computed(() => (update.info?.state === "ready" ? update.info.version : null));
 
@@ -151,25 +154,27 @@ onBeforeUnmount(() => resizeObserver?.disconnect());
       </transition>
     </div>
 
-    <div ref="entriesRef" class="side-menu-entries">
-      <transition name="fade">
-        <span
-          v-if="pillTop !== undefined"
-          class="side-menu-pill"
-          :style="{ transform: `translateY(${pillTop}px)` }" />
-      </transition>
-      <h-menu
-        :collapsed="collapsed"
-        :collapsed-icon-size="ICON_SIZE"
-        :collapsed-width="collapsedWidth"
-        :icon-size="ICON_SIZE"
-        :indent="0"
-        :options="menuOptions"
-        :root-indent="18"
-        :theme-overrides="menuTheme"
-        :value="String(route.name)"
-        @update:value="navigate($event)" />
-    </div>
+    <h-scrollbar class="side-menu-scroll">
+      <div ref="entriesRef" class="side-menu-entries">
+        <transition name="fade">
+          <span
+            v-if="pillTop !== undefined"
+            class="side-menu-pill"
+            :style="{ transform: `translateY(${pillTop}px)` }" />
+        </transition>
+        <h-menu
+          :collapsed="collapsed"
+          :collapsed-icon-size="ICON_SIZE"
+          :collapsed-width="collapsedWidth"
+          :icon-size="ICON_SIZE"
+          :indent="0"
+          :options="menuOptions"
+          :root-indent="18"
+          :theme-overrides="menuTheme"
+          :value="String(route.name)"
+          @update:value="navigate($event)" />
+      </div>
+    </h-scrollbar>
 
     <div class="side-menu-bottom">
       <transition name="side-menu-mini">
@@ -222,25 +227,36 @@ onBeforeUnmount(() => resizeObserver?.disconnect());
 </template>
 
 <style lang="scss" scoped>
+@use "@/assets/variables";
+
 .side-menu {
   position: relative;
   display: flex;
   flex-direction: column;
-  box-sizing: border-box;
+  height: 100%;
   color: v-bind("colors.ink");
 }
 
 .side-menu-brand {
   display: flex;
+  flex: none;
   gap: 11px;
   align-items: center;
-  padding: 16px 18px 10px;
+  box-sizing: border-box;
+  height: variables.$bar-height;
+  margin-bottom: 8px;
+  padding: 0 18px;
 }
 
 .side-menu-logo {
   flex: none;
   width: 30px;
   height: 30px;
+}
+
+.side-menu-scroll {
+  flex: 1;
+  min-height: 0;
 }
 
 .side-menu-entries {
@@ -264,7 +280,6 @@ onBeforeUnmount(() => resizeObserver?.disconnect());
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-top: auto;
   padding: 12px 8px 8px;
 }
 
@@ -338,13 +353,14 @@ onBeforeUnmount(() => resizeObserver?.disconnect());
 
 // Les boutons de la fenêtre sont posés en haut du menu
 .side-menu--topped .side-menu-brand {
-  padding-top: 40px;
+  height: 2 * variables.$bar-height - 8px;
+  padding-top: variables.$bar-height - 8px;
 }
 
 .side-menu-controls {
   position: absolute;
-  top: 11px;
-  left: 11px;
+  top: 17px;
+  left: 16px;
 }
 
 .side-menu-mini-enter-active,

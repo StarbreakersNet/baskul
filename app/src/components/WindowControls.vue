@@ -3,7 +3,6 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useThemeVars } from "naive-ui";
 import { useWindowButtonsStore } from "@/stores/windowButtons";
-import { PANEL_RADIUS } from "@/utils/naiveTheme";
 import { hostOs } from "@/utils/os";
 import type { WindowButton } from "@/types/WindowButton";
 
@@ -12,7 +11,6 @@ const { side } = defineProps<{
 }>();
 
 const CLOSE_RED = "#c42b1c";
-const CORNER = `${parseInt(PANEL_RADIUS) - 1}px`;
 const GLYPHS = {
   minimize: "M0.5 5.5H10.5",
   maximize: "M1 1H10V10H1Z",
@@ -81,10 +79,9 @@ onBeforeUnmount(() => stopListening?.());
 }
 
 .window-control {
-  position: relative;
   display: grid;
   place-items: center;
-  width: 44px;
+  width: 46px;
   padding: 0;
   border: 0;
   background: none;
@@ -103,16 +100,7 @@ onBeforeUnmount(() => stopListening?.());
   }
 }
 
-// Windows : le bouton va jusqu'au coin de la fenêtre, même si la barre en est écartée
 .window-controls--windows .window-control--close {
-  border-radius: 0 v-bind(CORNER) v-bind(CORNER) 0;
-
-  &::before {
-    position: absolute;
-    inset: -13px -13px 0 0;
-    content: "";
-  }
-
   &:hover,
   &:focus-visible {
     background: v-bind(CLOSE_RED);
@@ -123,7 +111,7 @@ onBeforeUnmount(() => stopListening?.());
 .window-controls--linux {
   gap: 10px;
   align-self: center;
-  padding: 0 14px 0 4px;
+  padding: 0 16px 0 0;
 
   .window-control {
     width: 24px;
@@ -145,7 +133,7 @@ onBeforeUnmount(() => stopListening?.());
 
 // Trois boutons tiennent dans la largeur du menu réduit
 .window-controls--left {
-  gap: 6px;
+  gap: 8px;
   padding: 0;
 
   .window-control {

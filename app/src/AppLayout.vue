@@ -35,7 +35,6 @@ import { useStatusStore } from "@/stores/status";
 import { useWindowButtonsStore } from "@/stores/windowButtons";
 import { OS_KEY, ROLE_KEY } from "@/utils/injectionKeys";
 import { withAlpha } from "@/utils/color";
-import { PANEL_RADIUS } from "@/utils/naiveTheme";
 import { osLabel } from "@/utils/os";
 import type { BaskulConfig } from "@/types/Config";
 import type { HLayoutContentInst } from "@/types/components/c/hLayoutContent";
@@ -46,7 +45,7 @@ const { background } = defineProps<{
 
 const SIDER_WIDTH = 204;
 const SIDER_COLLAPSED_WIDTH = 64;
-const SIDER_BUTTONS_WIDTH = 76;
+const SIDER_BUTTONS_WIDTH = 84;
 // Sortie de durée nulle : sinon Vue attendrait la fin des transitions propres aux composants
 const PAGE_DURATION = { enter: 320, leave: 0 };
 
@@ -84,14 +83,13 @@ const isRestarting = computed(() => statusStore.phase === "restarting");
 const subtitle = computed(() =>
   settings.info ? `${settings.info.hostname} · ${osLabel(settings.info.os)}` : ""
 );
-// Barre latérale et barre du haut : translucides et floues quand le fond animé est actif,
-// les cartes de la page restent opaques
-const frameColor = computed(() =>
-  withAlpha(
-    themeVars.value.cardColor,
-    background === "none" ? 1 : backgroundTuning.tuning.frameOpacity
-  )
+// Le menu a la couleur des cartes, la barre du haut celle de la page ; les deux laissent
+// deviner le fond animé
+const frameOpacity = computed(() =>
+  background === "none" ? 1 : backgroundTuning.tuning.frameOpacity
 );
+const siderColor = computed(() => withAlpha(themeVars.value.cardColor, frameOpacity.value));
+const barColor = computed(() => withAlpha(themeVars.value.bodyColor, frameOpacity.value));
 const frameBackdrop = computed(() =>
   background !== "none" && backgroundTuning.tuning.frameBlur > 0
     ? `blur(${backgroundTuning.tuning.frameBlur}px)`
@@ -168,36 +166,34 @@ onMounted(async () => {
   </transition>
   <h-layout has-sider position="absolute">
     <h-layout-sider
-      class="app-frame app-sider"
+      bordered
+      class="app-frame"
       :collapsed="isNarrow"
       :collapsed-width="collapsedWidth"
       collapse-mode="width"
-      :native-scrollbar="false"
-      :theme-overrides="{ siderColor: frameColor }"
+      :theme-overrides="{ siderColor }"
       :width="SIDER_WIDTH">
       <side-menu :collapsed="isNarrow" :collapsed-width="collapsedWidth" />
     </h-layout-sider>
 
     <div class="app-main">
-      <header class="app-header" data-tauri-drag-region="deep">
-        <div class="app-frame app-bar">
-          <transition mode="out-in" name="fade">
-            <h1 :key="route.meta.title" class="app-title">
-              {{ route.meta.title ? $t(route.meta.title) : "" }}
-            </h1>
-          </transition>
-          <h-text class="app-subtitle" depth="3">{{ subtitle }}</h-text>
-          <transition name="fade">
-            <div v-if="!isLoading" class="app-status">
-              <profile-menu v-if="settings.config" />
-              <status-badge
-                ref="statusBadgeRef"
-                :is-restarting="isRestarting"
-                :status="statusStore.status" />
-            </div>
-          </transition>
-          <window-controls side="right" />
-        </div>
+      <header class="app-frame app-bar" data-tauri-drag-region="deep">
+        <transition mode="out-in" name="fade">
+          <h1 :key="route.meta.title" class="app-title">
+            {{ route.meta.title ? $t(route.meta.title) : "" }}
+          </h1>
+        </transition>
+        <h-text class="app-subtitle" depth="3">{{ subtitle }}</h-text>
+        <transition name="fade">
+          <div v-if="!isLoading" class="app-status">
+            <profile-menu v-if="settings.config" />
+            <status-badge
+              ref="statusBadgeRef"
+              :is-restarting="isRestarting"
+              :status="statusStore.status" />
+          </div>
+        </transition>
+        <window-controls side="right" />
       </header>
 
       <h-layout-content ref="contentRef" class="app-content" :native-scrollbar="false">
@@ -244,55 +240,31 @@ onMounted(async () => {
 <style lang="scss" scoped>
 @use "@/assets/variables";
 
-$gap: variables.$panel-gap;
+$page-padding: variables.$page-padding;
 
 .app-frame {
   -webkit-backdrop-filter: v-bind(frameBackdrop);
   backdrop-filter: v-bind(frameBackdrop);
 }
 
-// Naive ne trace qu'un côté du bord de la barre latérale ; sa couleur vient du thème (Layout)
-.app-sider {
-  height: calc(100% - #{2 * $gap});
-  margin: $gap 0 $gap $gap;
-  border: 1px solid var(--n-border-color);
-  border-radius: v-bind(PANEL_RADIUS);
-
-  // Le menu occupe toute la hauteur : son pied reste en bas
-  :deep(.n-scrollbar-content) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    min-height: 100%;
-  }
-}
-
-// L'en-tête est fixe ; dessous, la seule zone qui défile, jusqu'au bord de la fenêtre : la barre de
-// défilement passe à côté des cartes
 .app-main {
   position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
-  box-sizing: border-box;
   min-width: 0;
-  padding-left: 20px;
-}
-
-.app-header {
-  flex: none;
-  padding: $gap $gap 0 0;
 }
 
 .app-bar {
   display: flex;
+  flex: none;
   gap: 10px;
   align-items: center;
   box-sizing: border-box;
   height: variables.$bar-height;
-  padding-left: 18px;
-  border: 1px solid v-bind("themeVars.dividerColor");
-  border-radius: v-bind(PANEL_RADIUS);
-  background: v-bind(frameColor);
+  padding-left: $page-padding;
+  border-bottom: 1px solid v-bind("themeVars.dividerColor");
+  background: v-bind(barColor);
 }
 
 .app-title {
@@ -321,30 +293,28 @@ $gap: variables.$panel-gap;
   gap: 10px;
   align-items: center;
   min-width: 0;
-  margin-right: 12px;
+  margin-right: $page-padding;
   margin-left: auto;
 }
 
 .app-content {
   flex: 1;
   min-height: 0;
-  -webkit-mask-image: linear-gradient(transparent, #000 $gap);
-  mask-image: linear-gradient(transparent, #000 $gap);
 }
 
 .app-page {
   box-sizing: border-box;
-  max-width: 1080px;
+  max-width: 1104px;
   margin: 0 auto;
-  padding: $gap $gap 84px 0;
+  padding: $page-padding $page-padding 84px;
 }
 
-// Hauteur de la zone sous l'en-tête : `height: 100%` ne marche pas dans le contenu de NScrollbar
+// Hauteur de la zone sous la barre : `height: 100%` ne marche pas dans le contenu de NScrollbar
 .app-page--filled {
   display: flex;
   flex-direction: column;
-  height: calc(100vh - #{$gap + variables.$bar-height});
-  padding-bottom: $gap;
+  height: calc(100vh - #{variables.$bar-height});
+  padding-bottom: $page-padding;
   transition: padding-bottom 0.25s ease;
 
   .app-view {

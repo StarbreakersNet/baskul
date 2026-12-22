@@ -4,7 +4,7 @@ import { readLocalJson, writeLocalJson } from "@/utils/localSetting";
 
 export interface BackgroundTuning {
   speed: number;
-  /** Opacité du cadre (barre latérale, en-tête, pied de page), de 0 à 1 */
+  /** Opacité du cadre (barre latérale, barre du haut), de 0 à 1 */
   frameOpacity: number;
   /** Flou sous le cadre (px) */
   frameBlur: number;

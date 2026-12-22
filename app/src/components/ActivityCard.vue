@@ -5,6 +5,7 @@ import { useThemeVars } from "naive-ui";
 import HButton from "@/components/c/hButton.vue";
 import HCard from "@/components/c/hCard.vue";
 import HEmpty from "@/components/c/hEmpty.vue";
+import HScrollbar from "@/components/c/hScrollbar.vue";
 import HText from "@/components/c/hText.vue";
 import HTime from "@/components/c/hTime.vue";
 import { useCurrentTime } from "@/composables/useCurrentTime";
@@ -65,27 +66,29 @@ function dayTitle(day: number) {
       </transition>
     </template>
     <transition mode="out-in" name="fade">
-      <div v-if="days.length" key="days" class="activity-days">
-        <section v-for="group in days" :key="group.day">
-          <h-text class="activity-day small-text" depth="3" tag="div">{{ group.title }}</h-text>
-          <transition-group name="activity-event">
-            <div v-for="item in group.items" :key="item.id" class="activity-item">
-              <h-text class="activity-time" depth="3">
-                <h-time format="HH:mm" :time="item.until" />
-              </h-text>
-              <span class="activity-dot" :style="{ background: dotColors[item.label.color] }" />
-              <span class="activity-text">
-                <h-text>{{ $t(`home.${item.label.key}`, item.label.params) }}</h-text>
-                <h-text v-if="item.count > 1" class="small-text" depth="3" tag="div">
-                  <i18n-t keypath="home.activityRun" scope="global" tag="span">
-                    <template #from><h-time format="HH:mm" :time="item.at" /></template>
-                    <template #to><h-time format="HH:mm" :time="item.until" /></template>
-                  </i18n-t>
+      <div v-if="days.length" key="days">
+        <h-scrollbar class="activity-days">
+          <section v-for="group in days" :key="group.day">
+            <h-text class="activity-day small-text" depth="3" tag="div">{{ group.title }}</h-text>
+            <transition-group name="activity-event">
+              <div v-for="item in group.items" :key="item.id" class="activity-item">
+                <h-text class="activity-time" depth="3">
+                  <h-time format="HH:mm" :time="item.until" />
                 </h-text>
-              </span>
-            </div>
-          </transition-group>
-        </section>
+                <span class="activity-dot" :style="{ background: dotColors[item.label.color] }" />
+                <span class="activity-text">
+                  <h-text>{{ $t(`home.${item.label.key}`, item.label.params) }}</h-text>
+                  <h-text v-if="item.count > 1" class="small-text" depth="3" tag="div">
+                    <i18n-t keypath="home.activityRun" scope="global" tag="span">
+                      <template #from><h-time format="HH:mm" :time="item.at" /></template>
+                      <template #to><h-time format="HH:mm" :time="item.until" /></template>
+                    </i18n-t>
+                  </h-text>
+                </span>
+              </div>
+            </transition-group>
+          </section>
+        </h-scrollbar>
       </div>
       <h-empty v-else key="empty" class="activity-empty" :description="$t('home.activityEmpty')" />
     </transition>
@@ -95,8 +98,6 @@ function dayTitle(day: number) {
 <style lang="scss" scoped>
 .activity-days {
   max-height: 380px;
-  overflow-y: auto;
-  padding-right: 4px;
 }
 
 .activity-day {

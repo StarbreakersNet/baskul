@@ -40,14 +40,14 @@ const themeVars = useThemeVars();
 
 // Aux mêmes places que dans la fenêtre : le menu à gauche, la barre du haut à droite
 .app-splash-controls--left {
-  top: 24px;
-  left: 24px;
+  top: 17px;
+  left: 16px;
 }
 
 .app-splash-controls--right {
-  top: variables.$panel-gap + 1px;
-  right: variables.$panel-gap + 1px;
-  height: variables.$bar-height - 2px;
+  top: 0;
+  right: 0;
+  height: variables.$bar-height;
 }
 
 .app-splash-text {

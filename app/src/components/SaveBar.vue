@@ -36,7 +36,7 @@ const isShown = computed(() => settings.config !== null && (settings.isDirty || 
   position: absolute;
   right: 24px;
   bottom: 18px;
-  left: 12px;
+  left: 24px;
   z-index: 5;
   display: flex;
   gap: 8px;

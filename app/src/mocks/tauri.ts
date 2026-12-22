@@ -533,7 +533,7 @@ function handle(state: MockState, cmd: string, args: InvokeArgs | undefined): un
 function drawTrafficLights() {
   const lights = document.createElement("div");
   lights.style.cssText =
-    "position: fixed; top: 24px; left: 23px; z-index: 200; width: 54px; height: 14px; pointer-events: none;" +
+    "position: fixed; top: 19px; left: 16px; z-index: 200; width: 54px; height: 14px; pointer-events: none;" +
     ["#ff5f57", "#febc2e", "#28c840"]
       .map(
         (color, index) =>
