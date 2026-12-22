@@ -1,16 +1,34 @@
 # Identité visuelle
 
-Baskul fait passer le clavier et la souris d'un écran à l'autre : le logo montre deux écrans et le trajet du curseur de l'un à l'autre, et l'interface reprend son violet et des panneaux qui flottent au-dessus du fond.
+Baskul fait passer le clavier et la souris d'un écran à l'autre : le logo montre ce passage, et l'interface le rejoue avec les vraies machines. Tout ce qui est plein a le clavier et la souris ; tout ce qui est en contour les attend.
 
-## Logo
+![Logo, icônes et palette](../brand/apercu.png)
 
-- Source : `app/app-icon.svg`, copiée dans `app/src/assets/logo.svg` pour la fenêtre.
-- Carré arrondi de la couleur de l'accent en clair (`#745af4`), uni, sans dégradé ni reflet ; deux écrans blancs, celui de gauche en contour, celui de droite plein ; au-dessus, trois points de taille croissante en arc de l'un à l'autre : le trajet du curseur.
-- Ce sont les seules couleurs écrites hors du thème, parce qu'une image ne peut pas le lire : si l'accent change, mettre à jour les deux SVG puis régénérer les icônes des systèmes (`app/src-tauri/icons/`) :
+## Logo : le passage
+
+Un seul cadre pour deux écrans. L'écran de gauche, quitté, est en contour et s'ouvre sur le bord commun ; celui de droite, actif, est plein. Le curseur franchit ce bord et s'inverse : plein à gauche, évidé à droite.
+
+| Fichier (`brand/`) | Usage |
+|---|---|
+| `logo/baskul-mark.svg` | Marque seule, à partir de 48 px |
+| `logo/baskul-mark-small.svg` | Marque de 16 à 32 px : traits et curseur plus épais. Copiée dans `app/src/assets/logo.svg` |
+| `logo/baskul-mark-mono.svg`, `baskul-mark-small-mono.svg` | Une seule couleur (`currentColor`) |
+| `logo/baskul-logo-light-bg.svg`, `baskul-logo-dark-bg.svg`, `baskul-logo-mono.svg` | Marque et nom |
+| `logo/baskul-wordmark.svg` | Nom seul. Copié dans `app/src/assets/wordmark.svg` |
+| `app-icon.svg`, `windows-icon.svg` et leurs variantes `-small` | Icône de l'application : marque blanche sur violet |
+
+- Dégradé de la marque : `#b3aeff` vers `#5b36e8` (`MARK_LIGHT` et `MARK_DEEP` dans `naiveTheme.ts`). Icône : `#8674ff` vers `#5532dc`.
+- Nom : "baskul" en minuscules, Space Grotesk SemiBold, converti en tracés : la police n'est pas livrée avec l'application.
+- Marge autour du logo : au moins la hauteur du curseur, soit un tiers de celle de la marque.
+- À ne pas faire : étirer, tourner, changer les couleurs du dégradé, inverser le côté plein, poser la marque en dégradé sur un fond violet (prendre la version blanche).
+- Les fichiers sont tous produits par un script. Ne plus lancer `yarn tauri icon` : il ferait les petites icônes depuis la grande marque, illisible à 16 px. Police : [Space Grotesk](https://fonts.google.com/specimen/Space+Grotesk) (licence OFL).
 
 ```bash
-cd app && yarn tauri icon app-icon.svg
+pip install fonttools skia-pathops cairosvg pillow
+python3 brand/tools/build.py SpaceGrotesk.ttf .
 ```
+
+Dans la fenêtre, `BrandMark.vue` dessine la même marque avec un curseur qui peut aller et venir (démarrage, À propos, bienvenue) ; `BrandName.vue` affiche le nom dans la couleur du texte.
 
 ## Couleurs
 
@@ -23,7 +41,7 @@ Toutes les couleurs sont dans le thème Naive UI, `app/src/utils/naiveTheme.ts`.
 | Avertissement | `#d97706` | `#fbbf24` |
 | Erreur | `#dc2626` | `#f87171` |
 | Fond | `#f4f6fb` | `#0d1020` |
-| Cartes, barre latérale, en-tête, pied de page | `#ffffff` | `#151a2e` |
+| Cartes, barre latérale | `#ffffff` | `#151a2e` |
 | Texte | `#151a2d` | `rgba(236, 239, 255, 0.94)` |
 
 L'accent est choisi hors des couleurs d'état, pour qu'un élément d'accent ne se lise jamais comme un état : sa teinte (OKLCH) est à plus de 30° de l'erreur (vers 25°), de l'avertissement (60 à 85°) et du succès (vers 150°, aussi le vert de Metrx). La zone libre va d'environ 185° à 355° ; le violet à 285° est à 97° de l'état le plus proche, l'erreur. Sa luminosité donne un contraste d'au moins 4,5 : 4,65 avec le texte blanc des boutons en clair, 6,15 sur les cartes en sombre. Survol et appui : même teinte, un peu plus claire ou plus foncée.
@@ -32,27 +50,47 @@ Ce que Naive UI ne dessine pas se calcule depuis le thème (`useThemeVars()`), s
 
 | Élément | Couleurs | Où |
 |---|---|---|
-| Nom "Baskul" en dégradé | `primaryColorHover` → `primaryColorPressed` | `BrandName.vue` |
+| Scènes : écran plein, contour, halo, bord allumé, fond quadrillé | `primaryColor`, `bodyColor` et le dégradé de la marque | `useSceneColors.ts` |
+| Fond et bord des alertes, opaques | Couleur d'état mélangée à `cardColor` (`mixRgb`) | `alertColors` dans `naiveTheme.ts` |
 | Fond animé | `primaryColor`, et deux voisines : sa teinte tournée de +40° (magenta) et de -40° (bleu) | `AppBackground.vue`, `rotateHue` (`utils/color.ts`) |
 | Teintes transparentes de l'accent (survol des menus, étiquettes en sombre) | `primaryColor` rendu translucide | `withAlpha` dans `naiveTheme.ts` |
-| Ombre du logo sur l'écran de démarrage | `primaryColor` | `AppSplash.vue` |
+
+## Scènes
+
+L'interface dessine ce qu'elle règle, avec les pièces du logo (`components/scene/`) : `SceneStage` (fond quadrillé), `SceneScreen` (écran en contour, plein, hors ligne ou qui se remplit) et `SceneCursor`.
+
+| Page | Dessin | Ce qu'il montre |
+|---|---|---|
+| Accueil | `DeskScene` | Les machines à leur vraie place, celle qui a le clavier et la souris, les bords ouverts. Un clic sur un écran y envoie le curseur, suivi de ses trois points |
+| Menu, hors de l'accueil | `MiniDesk` | Le même bureau, en vignette |
+| Cette machine | `RoleChoice`, `LinkPicture` | Les deux rôles ; la liaison, son verrou (secret assez long) et la recherche en cours |
+| Écrans | `LayoutEditor` | La grille à réorganiser, les bords ouverts, les coins neutres, la place de la prochaine pilotée |
+| Souris | `MousePicture` | La vitesse et le défilement, aux valeurs réglées |
+| Clavier | `KeyboardPicture` | Les touches multimédia et leur machine, ou les deux touches échangées |
+| Presse-papiers | `ClipboardPicture` | Ce qui passe sur l'autre écran et ce qui reste ; chaque élément se clique |
+| Interface | `WindowPicture` | L'icône, la bulle d'arrivée et la notification |
+| Mise à jour | `MachineUpdates` | Un écran par machine, qui se remplit avec son téléchargement |
+
+- Un dessin montre toujours l'état ou le réglage réel, jamais un exemple figé.
+- Le mouvement s'arrête si le système demande moins de mouvement (`prefers-reduced-motion`).
 
 ## Panneaux flottants
 
-Les cartes et le cadre de la fenêtre (barre latérale, en-tête, pied de page) sont des panneaux détachés du fond et des bords de la fenêtre. Naive UI garde son apparence : le style ne touche que le rayon, l'espacement et, avec le fond animé, l'opacité et le flou du cadre. Ni reflet ni ombre ajoutés.
+Les cartes et la barre latérale sont des panneaux détachés du fond et des bords de la fenêtre. Naive UI garde son apparence : le style ne touche que le rayon, l'espacement et, avec le fond animé, l'opacité et le flou de la barre latérale.
 
-Structure de `AppLayout.vue` : un `h-layout` avec la barre latérale et une colonne : l'en-tête (`h-card`), la zone qui défile (`h-layout-content`), le pied de page (`h-card`). L'en-tête et le pied de page ne bougent pas ; la zone qui défile va au ras de l'un et de l'autre. Le contenu y commence à un écart (12 px) d'eux, et s'efface dans cet écart en défilant (`mask-image` sur la zone de défilement), sans jamais déborder. La zone déborde dans la marge de droite, où passe la barre de défilement, à côté des cartes.
+Structure de `AppLayout.vue` : un `h-layout` avec la barre latérale (`SideMenu.vue`) et une colonne : le titre de la page avec le profil et l'état, puis la zone qui défile (`h-layout-content`). Le contenu s'efface sous le titre en défilant (`mask-image`). La zone va jusqu'au bord droit de la fenêtre : la barre de défilement passe à côté des cartes. La barre d'enregistrement (`SaveBar.vue`) flotte en bas, seulement quand des réglages sont modifiés.
+
+- Barre latérale : 204 px, ou 64 px avec les icônes seules, au choix ou quand la fenêtre fait 820 px ou moins.
+- Contenu : 1080 px de large au plus, centré.
 
 | | Valeur | Où |
 |---|---|---|
 | Rayon | 16 px | `PANEL_RADIUS` (`naiveTheme.ts`) : `Card.borderRadius` et la barre latérale |
-| Couleur | Celle des cartes (`cardColor`). Le cadre seul devient translucide quand le fond animé est actif ; les cartes de la page restent opaques | `frameColor` (`AppLayout.vue`), par les `theme-overrides` de la barre latérale et des deux cartes |
-| Flou | Le cadre seul floute ce qui passe dessous (`backdrop-filter`) | `.app-frame` (`AppLayout.vue`) |
+| Couleur | Celle des cartes (`cardColor`). La barre latérale seule devient translucide quand le fond animé est actif ; les cartes de la page restent opaques | `frameColor` (`AppLayout.vue`), par les `theme-overrides` de la barre latérale |
+| Flou | La barre latérale seule floute ce qui passe dessous (`backdrop-filter`) | `.app-frame` (`AppLayout.vue`) |
 | Bord | Celui de Naive UI (`dividerColor`) | Thème par défaut |
 | Écart | 12 px entre les panneaux et avec les bords de la fenêtre | `$panel-gap` (`variables.scss`) |
 
-- L'en-tête, les cartes et le pied de page prennent toute la largeur à droite de la barre latérale : ils ont les mêmes bords.
-- Le contenu ne passe pas derrière l'en-tête ni le pied de page : derrière un panneau arrondi de même largeur, il se verrait dans ses coins.
 - Naive UI ne trace le bord de la barre latérale que d'un côté (`bordered`) : `AppLayout.vue` le trace sur les quatre, avec la couleur du thème (`var(--n-border-color)`).
 
 ## Fond animé
@@ -78,7 +116,8 @@ Une grille de points derrière les panneaux, que du bruit simplex fait grossir e
 
 - Police du système (`system-ui`, San Francisco, Segoe UI) ; police à chasse fixe du système pour les adresses, les secrets et le journal.
 - Rayons : 16 px pour les panneaux, 10 px par défaut, 8 px pour les boutons, 6 px pour les étiquettes.
-- Chaque réglage a son icône (Tabler), dans une pastille teintée de l'accent (`color-mix` avec `$accent-tint`).
+- Un réglage (`SettingRow`) : le nom et son aide à gauche, le champ aligné à droite, sans icône. Les réglages d'un même sujet sont dans une carte (`SettingGroup`), sous leur dessin.
+- Icônes Tabler, réservées au menu, aux boutons et aux dessins.
 
 ## Dans le code
 
