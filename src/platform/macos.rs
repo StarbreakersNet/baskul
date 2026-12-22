@@ -1134,6 +1134,9 @@ impl Emulator for MacEmulator {
     }
 
     fn wake(&mut self) {
+        if is_screen_covered() {
+            on_main_thread(hide_left_cursor);
+        }
         wake();
     }
 }
@@ -1207,6 +1210,8 @@ fn wake() {
 /// S'arrête dès que le curseur est ailleurs : l'utilisateur est revenu.
 fn follow_wake_path(from: Point, path: &[Point]) {
     const PAUSE: Duration = Duration::from_millis(16);
+    // Le masquage, demandé au thread principal, passe avant.
+    std::thread::sleep(PAUSE * 3);
     let mut last = from;
     for next in path {
         let is_on_path = current_cursor().is_some_and(|p| p == from || path.contains(&p));
