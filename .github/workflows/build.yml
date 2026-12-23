@@ -73,7 +73,7 @@ jobs:
           ref: ${{ inputs.ref }}
       # Juste après le checkout : ce qui serait compilé avant porterait l'ancien numéro
       - if: inputs.has_release_plan
-        uses: StarbreakersNet/release-workflows/apply@v1.0.1
+        uses: StarbreakersNet/release-workflows/apply@v1.0.2
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
@@ -109,7 +109,7 @@ jobs:
           ref: ${{ inputs.ref }}
       # Juste après le checkout : ce qui serait compilé avant porterait l'ancien numéro
       - if: inputs.has_release_plan
-        uses: StarbreakersNet/release-workflows/apply@v1.0.1
+        uses: StarbreakersNet/release-workflows/apply@v1.0.2
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
@@ -148,7 +148,7 @@ jobs:
           ref: ${{ inputs.ref }}
       # Juste après le checkout : ce qui serait compilé avant porterait l'ancien numéro
       - if: inputs.has_release_plan
-        uses: StarbreakersNet/release-workflows/apply@v1.0.1
+        uses: StarbreakersNet/release-workflows/apply@v1.0.2
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ inputs.universal && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
