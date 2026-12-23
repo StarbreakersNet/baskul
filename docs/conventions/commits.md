@@ -33,6 +33,8 @@ BREAKING CHANGE: ce qui casse, et comment s'adapter.
 | `chore` | Le reste : version publiée, fichiers ignorés… | — |
 | `revert` | Annule un commit précédent : `revert: feat(front): …` | — |
 
+La colonne "Version" aide à choisir le type demandé par le workflow `release` : le plus grand des changements depuis la dernière stable. Aucune PR n'écrit le numéro, `release` le calcule ([`README.md`](../../README.md#publier-une-version-github-actions)) ; le commit `chore(release): version …` est le sien.
+
 ## Portées
 
 | Portée | Dossier |
@@ -57,7 +59,7 @@ perf(core): un seul paquet par mouvement de souris
 build(deps): Tauri 2.12
 ci: builds de test sans LTO
 feat(core)!: secret partagé sur 24 caractères
-chore(release): 0.8.0
+chore(release): version 0.13.0
 ```
 
 ## Branches

@@ -4,10 +4,14 @@ name: build
 #
 # À la main (onglet Actions → build → Run workflow) : build de test, rapide.
 # Un seul système au choix, macOS pour Apple Silicon seulement, optimisations
-# allégées (sans LTO). Les vérifications (checks.yml) tournent en parallèle.
+# allégées (sans LTO). Les vérifications (checks.yml) n'en font pas partie.
 #
-# Appelé par release.yml avec les réglages d'une version publiée : les trois
-# systèmes, macOS universel, optimisations complètes, tests sur chaque système.
+# Appelé par release.yml et main.yml avec les réglages d'une version publiée :
+# les trois systèmes, macOS universel, optimisations complètes, tests sur
+# chaque système.
+#
+# Pas de groupe "concurrency" ici : un build lancé à la main pourrait annuler
+# celui d'une version sur le point d'être publiée.
 on:
   workflow_dispatch:
     inputs:
@@ -38,13 +42,17 @@ on:
       native_tests:
         type: boolean
         default: true
+      ref:
+        description: Commit à compiler, celui de l'exécution par défaut
+        type: string
+        default: ""
+      has_release_plan:
+        description: L'exécution a un numéro et des notes à écrire dans le projet avant de compiler
+        type: boolean
+        default: false
 
 permissions:
   contents: read
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' }}
 
 env:
   COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
@@ -54,9 +62,6 @@ env:
   CARGO_PROFILE_RELEASE_CODEGEN_UNITS: ${{ inputs.release_profile && '1' || '16' }}
 
 jobs:
-  checks:
-    uses: ./.github/workflows/checks.yml
-
   linux:
     name: Linux
     if: inputs.platforms == 'tous' || inputs.platforms == 'linux'
@@ -64,6 +69,11 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      # Juste après le checkout : ce qui serait compilé avant porterait l'ancien numéro
+      - if: inputs.has_release_plan
+        uses: StarbreakersNet/release-workflows/apply@v1.0.1
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
@@ -87,6 +97,7 @@ jobs:
         with:
           name: Baskul-Linux
           path: dist/Baskul-Linux.tar.gz
+          if-no-files-found: error
 
   windows:
     name: Windows
@@ -94,6 +105,11 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      # Juste après le checkout : ce qui serait compilé avant porterait l'ancien numéro
+      - if: inputs.has_release_plan
+        uses: StarbreakersNet/release-workflows/apply@v1.0.1
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
@@ -120,6 +136,7 @@ jobs:
         with:
           name: Baskul-Windows
           path: dist/Baskul-Windows.zip
+          if-no-files-found: error
 
   macos:
     name: macOS
@@ -127,6 +144,11 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      # Juste après le checkout : ce qui serait compilé avant porterait l'ancien numéro
+      - if: inputs.has_release_plan
+        uses: StarbreakersNet/release-workflows/apply@v1.0.1
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ inputs.universal && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
@@ -183,3 +205,4 @@ jobs:
         with:
           name: Baskul-macOS
           path: dist/Baskul-macOS.zip
+          if-no-files-found: error
