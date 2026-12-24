@@ -1,0 +1,166 @@
+{
+  "meta": {
+    "title": "Baskul, un seul clavier et une seule souris pour tous vos ordinateurs",
+    "description": "Baskul partage un clavier, une souris et le presse-papiers entre vos ordinateurs Windows et macOS, par votre réseau local. Gratuit et open source."
+  },
+  "nav": {
+    "label": "Principale",
+    "pairing": "Relier",
+    "placement": "Placer",
+    "clipboard": "Copier",
+    "encryption": "Chiffrement",
+    "download": "Télécharger",
+    "language": "English"
+  },
+  "controls": {
+    "play": "Lancer l'animation",
+    "pause": "Mettre en pause"
+  },
+  "hero": {
+    "title": ["Deux claviers, deux souris ?", "Tirez un trait dessus."],
+    "text": "Baskul partage un seul clavier, une seule souris et votre presse-papiers entre vos ordinateurs. Descendez, on démêle tout ça.",
+    "download": "Télécharger",
+    "code": "Voir le code"
+  },
+  "chapters": [
+    {
+      "title": "Gardez vos préférés",
+      "text": "Un clavier, une souris. Les autres peuvent retourner au placard."
+    },
+    {
+      "title": "Le matin, vous êtes ici",
+      "text": "Le curseur est sur le premier ordinateur, et le clavier y écrit. Jusque-là, rien de neuf."
+    },
+    {
+      "title": "Une idée plus tard, vous êtes là",
+      "text": "Le curseur a passé le bord de l'écran, et il a continué sur l'ordinateur d'à côté. Le clavier l'a suivi."
+    },
+    {
+      "title": "Vos mains n'ont pas bougé",
+      "text": "Votre café non plus. Rien à débrancher, rien à aller chercher de l'autre côté du bureau."
+    },
+    {
+      "title": "Le soir, vous ne les comptez plus",
+      "text": "Deux ordinateurs, trois, quatre : vous passez de l'un à l'autre sans y penser. C'est devenu un seul bureau."
+    },
+    {
+      "title": "Deux écrans, un bord, un passage",
+      "text": "C'est le logo de Baskul, et c'est toute l'idée. Voici maintenant comment il s'y prend."
+    }
+  ],
+  "pairing": {
+    "title": "Six chiffres, une seule fois",
+    "paragraphs": [
+      "L'ordinateur qui a le clavier affiche un code. Recopiez-le sur l'autre, et les voilà reliés.",
+      "Il vaut deux minutes et trois essais. Ensuite, ils se retrouvent tout seuls sur votre réseau."
+    ],
+    "button": "Un autre code",
+    "drawing": "Six chiffres s'écrivent sur un papier jaune",
+    "valid": "Valable encore",
+    "tries": "Essais"
+  },
+  "placement": {
+    "title": "Placez-les comme sur votre bureau",
+    "text": "Faites glisser les écrans pour reproduire la place des vôtres. Deux voisins : le curseur passe par le bord. Trop loin ? Un raccourci clavier, et il y est.",
+    "drawing": "Une grille où déplacer quatre écrans, avec la souris ou les flèches du clavier",
+    "screens": ["Bureau", "Atelier", "Portable", "Salon"],
+    "shortcut": "Raccourci",
+    "hint": "Cliquez sur un écran pour y passer, tirez-le pour le déplacer."
+  },
+  "clipboard": {
+    "title": "Copié ici, collé là",
+    "text": "Du texte, une image dans son format d'origine, un dossier entier. Un mot de passe copié depuis un gestionnaire, lui, reste où il est.",
+    "drawing": "Ce que vous copiez passe d'un ordinateur à l'autre",
+    "goods": ["Texte", "Image", "Dossier", "Mot de passe"]
+  },
+  "cipher": {
+    "title": "En chemin, illisible",
+    "text": "Tout ce qui passe d'un ordinateur à l'autre est chiffré. Quelqu'un qui écouterait votre réseau n'y verrait qu'un gribouillis. À l'arrivée, votre message est intact.",
+    "stages": ["Ce que vous écrivez", "Ce qui circule", "Ce qui arrive"],
+    "drawing": "Votre message s'emmêle en chemin, puis redevient lisible",
+    "label": "Écrivez le vôtre",
+    "message": "le café est prêt"
+  },
+  "accents": {
+    "title": "La touche passe, l'accent aussi",
+    "paragraphs": [
+      "Baskul transporte la touche, pas la lettre. C'est l'ordinateur d'arrivée qui écrit, avec sa propre disposition de clavier.",
+      "Alors ^ puis e donne ê, comme si le clavier était branché là-bas."
+    ],
+    "drawing": "Deux touches enfoncées donnent une lettre accentuée",
+    "press": "Taper {accent} puis {letter}"
+  },
+  "daily": {
+    "title": "Et tous les jours",
+    "items": [
+      {
+        "title": "Il dit où vous êtes",
+        "text": "À l'arrivée, le nom de l'ordinateur s'affiche un instant près du curseur."
+      },
+      {
+        "title": "Aucun ne s'endort",
+        "text": "Tant que vous travaillez sur l'un, les autres restent éveillés."
+      },
+      {
+        "title": "Toute la souris suit",
+        "text": "Ses deux boutons de côté aussi. Sur un Mac, ils peuvent servir à aller en arrière et en avant."
+      },
+      {
+        "title": "Il se met à jour",
+        "text": "Les nouvelles versions se téléchargent en arrière-plan. Vous redémarrez Baskul quand vous voulez."
+      }
+    ]
+  },
+  "miroar": {
+    "title": "Avant de passer, on peut regarder",
+    "paragraphs": [
+      "Miroar vient du même atelier. Il montre l'écran d'un PC Windows dans une fenêtre du Mac, en direct.",
+      "Ensemble : un clic dans l'image, et votre curseur arrive sur le PC, à cet endroit précis."
+    ],
+    "drawing": "Le lever de soleil de Miroar, dessiné d'une seule ligne dans une fenêtre",
+    "button": "Découvrir Miroar"
+  },
+  "story": {
+    "title": "Pourquoi Baskul",
+    "paragraphs": [
+      "Mon Mac est mon ordinateur principal. À côté, il y a un PC, pour jouer et pour la puissance. Au début, le clavier et la souris étaient branchés sur le Mac, qui les prêtait au PC. Mais des jeux refusent les périphériques virtuels, par peur de la triche. J'ai donc tout inversé : ils sont branchés sur le PC, et c'est lui qui pilote le Mac. À une condition, ne pas sentir de différence.",
+      "Les logiciels que j'ai essayés étaient tous très bien, mais chacun s'arrêtait aux trois quarts de mon besoin. Beaucoup viennent de la même source, avec le même problème de base : ils envoient le caractère, et non la touche.",
+      "Entre-temps, il y a eu {deskhop}, une carte qui fait basculer un clavier et une souris entre deux ordinateurs. Un très bon projet, auquel j'ai un tout petit peu participé. Il m'a fallu comprendre le HID, la langue que parlent les claviers USB. Et si un logiciel revenait à cette base ?",
+      "Un jour, ras-le-bol : j'ai fait Baskul, en partant de zéro. D'abord pour moi, et en open source, parce que j'aime ça et que quelqu'un d'autre a peut-être le même besoin. Dès que la souris et le clavier ont marché, les anciens, c'était ciao. Tout n'était pas parfait, mais je m'en sers tous les jours : ce qui coince, je le vois vite, et je le corrige."
+    ],
+    "name": "Son nom est un jeu de mots qui dit ce qu'il fait, comme ceux de Metrx et de Miroar.",
+    "author": "TheRedfoox, à l'origine de Baskul",
+    "drawing": "Un PC, un clavier, une souris et un Mac, dessinés d'une seule ligne"
+  },
+  "download": {
+    "title": "À vous d'essayer",
+    "lead": "Une app sur chaque ordinateur. Gratuite et open source, sous licence MIT.",
+    "windows": "Baskul pour Windows",
+    "macos": "Baskul pour macOS",
+    "linux": "Une version Linux existe aussi, encore expérimentale : elle partage le presse-papiers, pas encore le clavier ni la souris.",
+    "trust": {
+      "title": "Windows et macOS vont vous avertir, une fois",
+      "reason": "Baskul est un projet open source, fait par passion. Le faire certifier par Microsoft et par Apple demande de payer des licences, et aucun budget n'est prévu pour ça pour le moment. Les deux systèmes ne le reconnaissent donc pas au premier lancement.",
+      "proof": "Le code est public. Chaque version est fabriquée par GitHub à partir de ce code, puis publiée avec ses empreintes SHA-256.",
+      "guide": "Le guide détaille l'installation",
+      "systems": [
+        {
+          "title": "Sur Windows",
+          "steps": ["Cliquez sur Informations complémentaires", "Puis sur Exécuter quand même"]
+        },
+        {
+          "title": "Sur macOS",
+          "steps": [
+            "Fermez le message, puis ouvrez Réglages Système",
+            "Dans Confidentialité et sécurité, cliquez sur Ouvrir quand même"
+          ]
+        }
+      ]
+    }
+  },
+  "footer": {
+    "guide": "Guide",
+    "releases": "Versions",
+    "code": "GitHub"
+  }
+}

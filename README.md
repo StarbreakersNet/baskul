@@ -456,6 +456,23 @@ Le code suit les conventions de [`AGENTS.md`](AGENTS.md) et de [`docs/convention
 
 ---
 
+## Site de présentation
+
+`site/` est un projet à part, en français et en anglais : Vite, Vue 3, TypeScript, sans rien de commun avec l'app que les conventions.
+
+```bash
+cd site && yarn install
+yarn dev                 # http://localhost:5173 (anglais) et http://localhost:5173/fr/
+yarn format && yarn lint && yarn type-check && yarn test
+yarn build               # site/dist, une page toute prête par langue
+```
+
+Ses textes sont dans `site/src/locales/`. Il montre des dessins plutôt que des captures, qui vieilliraient à chaque version. Tout est dessiné par une seule ligne de 640 points, qui passe d'un dessin au suivant : l'histoire suit le défilement (`site/src/utils/story/`), les démonstrations sont dans `site/src/utils/line/`. `site/public/preview.jpg` est l'image montrée par les applications où l'adresse est partagée.
+
+Le workflow `site`, lancé à la main, le met en ligne sur GitHub Pages (réglages du dépôt : Pages > Source > GitHub Actions). Un merge ne met rien en ligne.
+
+---
+
 ## Pourquoi pas de bug des touches mortes ?
 
 Deskflow et Synergy **traduisent les frappes en caractères sur la machine qui a le clavier** (fonction Windows `ToUnicode`). Ils tentent ensuite de retrouver, sur l'autre machine, quelle touche produirait ce caractère. Or `ToUnicode` *consomme* l'état des touches mortes de Windows. Résultat : `^` puis `e` donne `^e`, `ê` en double, ou rien du tout. Il faut aussi deviner des correspondances entre des dispositions qui ne sont pas les mêmes (AZERTY PC et AZERTY Mac diffèrent).
@@ -524,6 +541,7 @@ locales/           traductions (fr, en), partagées par Baskul et l'app
 app/               app Baskul : Tauri 2 + Vue 3 + Naive UI
   src/             front de la fenêtre de réglages : vues, composants, wrappers h-*, stores Pinia (docs/conventions/)
   src-tauri/       exécutable : démarrage de Baskul, icône (tray.rs), fenêtre de réglages, notifications, commandes Tauri
+site/              site de présentation : Vite + Vue 3
 ```
 
 Tests : `cargo test -p baskul-core -p baskul-desktop` (dont des tests de bout en bout sur de vraies connexions TCP, avec plusieurs pilotées). Le code Windows et macOS se vérifie aussi depuis Linux avec `./scripts/xcheck.sh`.

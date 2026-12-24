@@ -1,0 +1,71 @@
+@use "@/assets/variables";
+
+/// Le contenu d'une section, centré entre deux marges où passe la ligne de la page.
+@mixin page {
+  width: min(variables.$page-width, 100% - 2 * variables.$gutter);
+  margin-inline: auto;
+}
+
+@mixin columns($first: 5fr, $second: 7fr) {
+  display: grid;
+  grid-template-columns: minmax(0, $first) minmax(0, $second);
+  gap: variables.$column-gap;
+  align-items: center;
+
+  @media (max-width: variables.$narrow) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@mixin controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+  margin-top: 22px;
+}
+
+@mixin panel {
+  padding: clamp(18px, 3vw, 44px);
+  overflow: hidden;
+  border-radius: 30px;
+}
+
+@mixin drawing {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+/// Une ligne qui se dessine : le tracé porte pathLength="1".
+@mixin self-drawing($duration) {
+  fill: none;
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset $duration cubic-bezier(0.5, 0.1, 0.3, 1);
+}
+
+@mixin menu-link {
+  position: relative;
+  text-decoration: none;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 4px;
+    height: 4px;
+    border-radius: 4px;
+    background: currentcolor;
+    clip-path: inset(0 100% 0 0);
+    transition: clip-path 0.45s;
+  }
+
+  &:hover::after,
+  &:focus-visible::after {
+    clip-path: inset(0);
+  }
+}
