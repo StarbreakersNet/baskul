@@ -42,7 +42,7 @@ Personne n'écrit de numéro de version. Onglet **Actions** → **release** → 
 
 - **Le numéro** se compte depuis la dernière stable, avec le type choisi : `patch`, `minor` ou `major`. Le plus grand type l'emporte jusqu'à la stable suivante.
 - **Les notes** sont les lignes que chaque PR ajoute sous `## [Unreleased]`, dans [`CHANGELOG.md`](CHANGELOG.md) et [`CHANGELOG.fr.md`](CHANGELOG.fr.md). Sans aucune ligne, ni beta ni stable. Elles peuvent être retouchées dans la PR de version, sans rien recompiler.
-- **Pour voir sans publier** : cochez l'essai (`dry_run`), qui montre le numéro, les notes et ce qui a été mergé.
+- **Pour voir sans publier** : cochez **Dry run**, qui montre le numéro, les notes et ce qui a été mergé.
 
 La **Release** contient les trois archives et `SHA256SUMS`. La mise à jour intégrée suit le [canal choisi](#5-mises-à-jour) sur chaque machine. Pousser un tag ne publie rien.
 
@@ -52,9 +52,9 @@ Pour compiler sans publier (**build de test**) : onglet **Actions** → **build*
 
 | Option | Par défaut | Effet |
 |---|---|---|
-| Systèmes à compiler | tous | Un seul système va plus vite : `windows`, `macos` ou `linux` |
-| macOS universel | non | Apple Silicon seulement ; universel (Intel en plus) prend deux fois plus de temps |
-| Optimisations complètes | non | Sans LTO, le programme se compile plusieurs fois plus vite, pour à peine moins de performances |
+| Systems to build | `all` | Un seul système va plus vite : `windows`, `macos` ou `linux` |
+| Universal macOS app | non | Apple Silicon seulement ; universel (Intel en plus) prend deux fois plus de temps |
+| Full optimizations | non | Sans LTO, le programme se compile plusieurs fois plus vite, pour à peine moins de performances |
 
 Les vérifications (workflow **checks** : format, lint, changelogs, tests, types) tournent à chaque PR, après chaque merge et avant la compilation d'une version, mais pas avec un build de test. Le workflow **release** réutilise **build** avec les réglages d'une version publiée (trois systèmes, macOS universel, optimisations complètes, tests sur chaque système). Les compilations gardent un cache (Rust, Yarn, paquets Linux) d'une exécution à l'autre.
 

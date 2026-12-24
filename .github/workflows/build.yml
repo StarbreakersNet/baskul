@@ -16,23 +16,23 @@ on:
   workflow_dispatch:
     inputs:
       platforms:
-        description: Systèmes à compiler
+        description: Systems to build
         type: choice
-        options: [tous, windows, macos, linux]
-        default: tous
+        options: [all, windows, macos, linux]
+        default: all
       universal:
-        description: macOS universel (Apple Silicon et Intel, deux fois plus long)
+        description: Universal macOS app (Apple Silicon and Intel, twice as long)
         type: boolean
         default: false
       release_profile:
-        description: Optimisations complètes, comme une version publiée (plus long)
+        description: Full optimizations, like a published version (slower)
         type: boolean
         default: false
   workflow_call:
     inputs:
       platforms:
         type: string
-        default: tous
+        default: all
       universal:
         type: boolean
         default: true
@@ -43,11 +43,11 @@ on:
         type: boolean
         default: true
       ref:
-        description: Commit à compiler, celui de l'exécution par défaut
+        description: The commit to build, the run's by default
         type: string
         default: ""
       has_release_plan:
-        description: L'exécution a un numéro et des notes à écrire dans le projet avant de compiler
+        description: The run has a number and notes to write in the project before building
         type: boolean
         default: false
 
@@ -64,7 +64,7 @@ env:
 jobs:
   linux:
     name: Linux
-    if: inputs.platforms == 'tous' || inputs.platforms == 'linux'
+    if: inputs.platforms == 'all' || inputs.platforms == 'linux'
     # Ubuntu 22.04 : les binaires fonctionnent aussi sur les versions récentes.
     runs-on: ubuntu-22.04
     steps:
@@ -101,7 +101,7 @@ jobs:
 
   windows:
     name: Windows
-    if: inputs.platforms == 'tous' || inputs.platforms == 'windows'
+    if: inputs.platforms == 'all' || inputs.platforms == 'windows'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -140,7 +140,7 @@ jobs:
 
   macos:
     name: macOS
-    if: inputs.platforms == 'tous' || inputs.platforms == 'macos'
+    if: inputs.platforms == 'all' || inputs.platforms == 'macos'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -169,13 +169,13 @@ jobs:
       # Surveillance de l'entrée) après une mise à jour. Sans ces secrets
       # (fork…), signature ad hoc : les autorisations sont redemandées à
       # chaque version.
-      - name: Certificat de signature
+      - name: Signing certificate
         env:
           CERT_P12: ${{ secrets.MACOS_CERTIFICATE }}
           CERT_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
         run: |
           if [ -z "$CERT_P12" ]; then
-            echo "::warning::secret MACOS_CERTIFICATE absent : signature ad hoc, macOS redemandera les autorisations après la mise à jour"
+            echo "::warning::MACOS_CERTIFICATE secret missing: ad hoc signature, macOS will ask for its permissions again after the update"
             exit 0
           fi
           keychain="$RUNNER_TEMP/baskul.keychain-db"
@@ -192,7 +192,7 @@ jobs:
           # désigné par son empreinte SHA-1 (son nom ne suffit pas).
           identity=$(security find-identity -p codesigning "$keychain" | awk '/[0-9]+\)/ { print $2; exit }')
           if [ -z "$identity" ]; then
-            echo "::error::aucune identité de signature dans MACOS_CERTIFICATE"
+            echo "::error::no signing identity in MACOS_CERTIFICATE"
             exit 1
           fi
           echo "CODESIGN_IDENTITY=$identity" >> "$GITHUB_ENV"

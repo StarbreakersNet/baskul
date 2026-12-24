@@ -9,17 +9,17 @@ on:
   workflow_dispatch:
     inputs:
       channel:
-        description: "Canal : beta depuis main, stable depuis main ou fix/…, alpha depuis une autre branche"
+        description: "Channel: beta from main, stable from main or fix/…, alpha from another branch"
         type: choice
         options: [beta, stable, alpha]
         default: beta
       type:
-        description: Type des changements depuis la dernière stable
+        description: Type of the changes since the latest stable
         type: choice
         options: [patch, minor, major]
         default: patch
       dry_run:
-        description: "Essai : montre le numéro, les notes et ce qui a été mergé, ne publie rien"
+        description: "Dry run: shows the number, the notes and what was merged, publishes nothing"
         type: boolean
         default: false
 
@@ -46,7 +46,7 @@ jobs:
     needs: checks
     uses: ./.github/workflows/build.yml
     with:
-      platforms: tous
+      platforms: all
       universal: true
       release_profile: true
       native_tests: true
