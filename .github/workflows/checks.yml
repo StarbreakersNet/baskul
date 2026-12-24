@@ -1,6 +1,6 @@
 name: checks
 
-# Format, lint, tests et types, pour le Rust et le front (docs/conventions/),
+# Format, lint, tests et types, pour le Rust, le front et le site (docs/conventions/),
 # changelogs dans les deux langues, et messages des commits d'une PR
 # (docs/conventions/commits.md).
 # À chaque PR ; main.yml les reprend après un merge, release.yml avant de compiler.
@@ -86,3 +86,29 @@ jobs:
         run: yarn type-check
       - name: Tests (utils, translations)
         run: yarn test
+
+  site:
+    name: Site
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@v4
+      - run: corepack enable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+          cache-dependency-path: site/yarn.lock
+      - run: yarn install --immutable
+      - name: Format (Prettier)
+        run: yarn prettier --check src/ tests/ scripts/
+      - name: Lint (ESLint)
+        run: yarn eslint .
+      - name: Types
+        run: yarn type-check
+      - name: Tests (drawings, grid, translations)
+        run: yarn test
+      - name: Build
+        run: yarn build

@@ -1,0 +1,165 @@
+{
+  "meta": {
+    "title": "Baskul, one keyboard and one mouse for all your computers",
+    "description": "Baskul shares one keyboard, one mouse and the clipboard between your Windows and macOS computers, over your local network. Free and open source."
+  },
+  "nav": {
+    "label": "Main",
+    "pairing": "Pair",
+    "placement": "Arrange",
+    "clipboard": "Copy",
+    "encryption": "Encryption",
+    "download": "Download",
+    "language": "Français"
+  },
+  "controls": {
+    "play": "Play the animation",
+    "pause": "Pause"
+  },
+  "hero": {
+    "title": ["Two keyboards, two mice?", "Draw a line under that."],
+    "text": "Baskul shares a single keyboard, a single mouse and your clipboard between your computers. Scroll down, we'll untangle it all.",
+    "download": "Download",
+    "code": "See the code"
+  },
+  "chapters": [
+    {
+      "title": "Keep your favorites",
+      "text": "One keyboard, one mouse. The others can go back in the closet."
+    },
+    {
+      "title": "In the morning, you're here",
+      "text": "The cursor is on the first computer, and that's where the keyboard types. Nothing new so far."
+    },
+    {
+      "title": "One idea later, you're there",
+      "text": "The cursor went past the edge of the screen and kept going on the computer next to it. The keyboard followed."
+    },
+    {
+      "title": "Your hands haven't moved",
+      "text": "Neither has your coffee. Nothing to unplug, nothing to fetch from the other side of the desk."
+    },
+    {
+      "title": "By evening, you've lost count",
+      "text": "Two computers, three, four: you go from one to the next without thinking about it. They have become a single desk."
+    },
+    {
+      "title": "Two screens, one edge, one way through",
+      "text": "That's Baskul's logo, and that's the whole idea. Now here is how it does it."
+    }
+  ],
+  "pairing": {
+    "title": "Six digits, just once",
+    "paragraphs": [
+      "The computer with the keyboard shows a code. Type it on the other one, and they are paired.",
+      "It lasts two minutes and three tries. After that, they find each other on your network by themselves."
+    ],
+    "button": "Another code",
+    "drawing": "Six digits being written on a yellow slip of paper",
+    "valid": "Still valid for",
+    "tries": "Tries"
+  },
+  "placement": {
+    "title": "Arrange them like on your desk",
+    "text": "Drag the screens to match where yours are. Next to each other: the cursor goes through the edge. Too far apart? One keyboard shortcut, and it's there.",
+    "drawing": "A grid where four screens can be moved, with the mouse or the arrow keys",
+    "screens": ["Office", "Studio", "Laptop", "Lounge"],
+    "shortcut": "Shortcut",
+    "hint": "Click a screen to go there, drag it to move it."
+  },
+  "clipboard": {
+    "title": "Copied here, pasted there",
+    "text": "Text, an image in its original format, a whole folder. A password copied from a password manager stays where it is.",
+    "drawing": "What you copy goes from one computer to the other",
+    "goods": ["Text", "Image", "Folder", "Password"]
+  },
+  "cipher": {
+    "title": "Unreadable along the way",
+    "text": "Everything that goes from one computer to the other is encrypted. Someone listening to your network would only see a scribble. On arrival, your message is intact.",
+    "stages": ["What you type", "What travels", "What arrives"],
+    "drawing": "Your message gets tangled along the way, then becomes readable again",
+    "label": "Write your own",
+    "message": "coffee is ready"
+  },
+  "accents": {
+    "title": "The key gets through, and so does the accent",
+    "paragraphs": [
+      "Baskul carries the key, not the letter. The computer you arrive on does the writing, with its own keyboard layout.",
+      "So ^ then e gives ê, as if the keyboard were plugged in over there."
+    ],
+    "drawing": "Two pressed keys give an accented letter",
+    "press": "Type {accent} then {letter}"
+  },
+  "daily": {
+    "title": "And every day",
+    "items": [
+      {
+        "title": "It tells you where you are",
+        "text": "When you arrive, the computer's name shows for a moment next to the cursor."
+      },
+      {
+        "title": "None of them falls asleep",
+        "text": "While you work on one, the others stay awake."
+      },
+      {
+        "title": "The whole mouse comes along",
+        "text": "Its two side buttons too. On a Mac, they can be used to go back and forward."
+      },
+      {
+        "title": "It keeps itself up to date",
+        "text": "New versions download in the background. You restart Baskul whenever you like."
+      }
+    ]
+  },
+  "miroar": {
+    "title": "Before you cross, take a look",
+    "paragraphs": [
+      "Miroar comes from the same workshop. It shows the screen of a Windows PC in a window on the Mac, live.",
+      "Together: one click in the picture, and your cursor lands on the PC, on that exact spot."
+    ],
+    "drawing": "Miroar's sunrise, drawn with a single line in a window",
+    "button": "Discover Miroar"
+  },
+  "story": {
+    "title": "Why Baskul",
+    "paragraphs": [
+      "My Mac is my main computer. Next to it there is a PC, for games and for power. I wanted one keyboard and one mouse for both, and to go from one to the other without feeling a difference.",
+      "The apps I tried were all very good, but each one stopped three quarters of the way to what I needed. Many come from the same source, with the same basic problem: they send the character, not the key.",
+      "In the meantime, there was {deskhop}, a board that switches a keyboard and a mouse between two computers. A very good project, which I contributed to in a very small way. I had to understand HID, the language USB keyboards speak. What if an app went back to that?",
+      "One day I had had enough: I made Baskul, starting from scratch. For myself first, and as open source, because I like it and because someone else may have the same need. As soon as the mouse and keyboard worked, it was goodbye to the old ones. Not everything was perfect, but I use it every day: whatever gets in the way, I notice quickly, and I fix it.",
+      "Today, it has matured to the point where I find it very good. Even so, I hope people will send me feedback and want to see it evolve, and that Baskul will keep living over time."
+    ],
+    "author": "TheRedfoox, who started Baskul"
+  },
+  "download": {
+    "title": "Your turn to try it",
+    "lead": "One app on each computer. Free and open source, under the MIT license.",
+    "windows": "Baskul for Windows",
+    "macos": "Baskul for macOS",
+    "linux": "There is also a Linux version, still experimental: it shares the clipboard, not yet the keyboard or the mouse.",
+    "trust": {
+      "title": "Windows and macOS will warn you, once",
+      "reason": "Baskul is an open source project, made with passion. Having it certified by Microsoft and Apple means paying for licenses, and there is no budget for that for now. So neither system recognizes it the first time it starts.",
+      "proof": "The code is public. Each version is built by GitHub from that code, then released with its SHA-256 checksums.",
+      "guide": "The guide covers the installation (in French)",
+      "systems": [
+        {
+          "title": "On Windows",
+          "steps": ["Click More info", "Then Run anyway"]
+        },
+        {
+          "title": "On macOS",
+          "steps": [
+            "Close the message, then open System Settings",
+            "In Privacy & Security, click Open Anyway"
+          ]
+        }
+      ]
+    }
+  },
+  "footer": {
+    "guide": "Guide",
+    "releases": "Releases",
+    "code": "GitHub"
+  }
+}

@@ -2,7 +2,7 @@
 
 Consignes communes à tous les agents de code (Claude, Codex, Copilot, Gemini…), et règles valables partout dans Baskul. `CLAUDE.md` importe ce fichier.
 
-Baskul partage le clavier, la souris et le presse-papiers entre plusieurs ordinateurs. Trois crates Rust (le cœur `core/`, la couche système `src/`, l'app Tauri `app/src-tauri/`) et un front Vue 3 (`app/src/` : TypeScript, Pinia, Naive UI via les wrappers `h-*`). Installation, compilation et architecture : [`README.md`](README.md).
+Baskul partage le clavier, la souris et le presse-papiers entre plusieurs ordinateurs. Trois crates Rust (le cœur `core/`, la couche système `src/`, l'app Tauri `app/src-tauri/`) et un front Vue 3 (`app/src/` : TypeScript, Pinia, Naive UI via les wrappers `h-*`). Le site de présentation est à part, dans `site/` (Vite, Vue 3, sans Naive UI). Installation, compilation et architecture : [`README.md`](README.md).
 
 ## Avant de modifier
 
@@ -15,14 +15,15 @@ Lire d'abord le fichier de [`docs/conventions/`](docs/conventions/README.md) qui
 | Un wrapper de `app/src/components/c/`, ou un composant Naive UI sans wrapper | [`wrappers.md`](docs/conventions/wrappers.md) |
 | Des styles : bloc `<style>`, `app/src/assets/` | [`styles.md`](docs/conventions/styles.md) |
 | Un store, un composable, `app/src/utils/`, ou un nouveau fichier du front | [`organisation.md`](docs/conventions/organisation.md) |
+| Le site de présentation (`site/`) | [`composants.md`](docs/conventions/composants.md) et [`styles.md`](docs/conventions/styles.md), sans ce qui touche à Naive UI, Pinia ou au routeur |
 | Un message de commit, un titre de PR | [`commits.md`](docs/conventions/commits.md) |
 
 ## Avant de rendre la main
 
-- **Front**, dans `app/` : `yarn format`, `yarn lint`, `yarn type-check` et `yarn test`, sans nouvelle erreur ni nouvel avertissement dans les fichiers touchés.
+- **Front**, dans `app/` : `yarn format`, `yarn lint`, `yarn type-check` et `yarn test`, sans nouvelle erreur ni nouvel avertissement dans les fichiers touchés. Les mêmes commandes dans `site/` pour le site.
 - **Rust** : `cargo fmt --all`, `cargo clippy -p baskul-core -p baskul-desktop --all-targets -- -D warnings`, `cargo test -p baskul-core -p baskul-desktop` et `./scripts/xcheck.sh` (code Windows et macOS vérifié depuis Linux).
 - **Commits** : [Conventional Commits](docs/conventions/commits.md), type et portée en anglais, description en français : `feat(front): activité récente sur l'accueil`. Le titre de la PR suit le même format. Aucune mention "Generated with…" ni lien de session, ni dans une PR ni dans un commentaire ; seule une ligne `Co-Authored-By:` est admise dans un commit.
-- **Changelogs** : un changement que l'utilisateur remarque ajoute sa ligne sous `## [Unreleased]`, en anglais dans [`CHANGELOG.md`](CHANGELOG.md) (`Added`, `Changed`, `Fixed`…) et en français à la même place dans [`CHANGELOG.fr.md`](CHANGELOG.fr.md) (`Nouveautés`, `Changements`, `Corrections`…). Outillage, CI et dépendances de développement n'y figurent pas. `Unreleased` décrit la différence avec la dernière stable : ce qui modifie une nouveauté publiée seulement en beta corrige sa ligne au lieu d'en ajouter une.
+- **Changelogs** : un changement que l'utilisateur remarque ajoute sa ligne sous `## [Unreleased]`, en anglais dans [`CHANGELOG.md`](CHANGELOG.md) (`Added`, `Changed`, `Fixed`…) et en français à la même place dans [`CHANGELOG.fr.md`](CHANGELOG.fr.md) (`Nouveautés`, `Changements`, `Corrections`…). Outillage, CI, site de présentation et dépendances de développement n'y figurent pas. `Unreleased` décrit la différence avec la dernière stable : ce qui modifie une nouveauté publiée seulement en beta corrige sa ligne au lieu d'en ajouter une.
 - **Version** : aucune PR ne change le numéro de version (`Cargo.toml`, `Cargo.lock`) ni `.github/release-version`, le workflow `release` les écrit. Voir [`README.md`](README.md#publier-une-version-github-actions).
 - **PR empilées** : jamais de merge dans une branche de pile, elle se met à jour par rebase ; voir [`commits.md`](docs/conventions/commits.md#pr-empilées).
 - Si une règle de la charte semble inadaptée, le signaler plutôt que la contourner.
