@@ -1,47 +1,86 @@
 <script setup lang="ts">
-import { useTemplateRef } from "vue";
+import { ref, useTemplateRef } from "vue";
+import AutoplayToggle from "@/components/AutoplayToggle.vue";
 import FeatureSection from "@/components/FeatureSection.vue";
+import ProjectStoryDrawing from "@/components/ProjectStoryDrawing.vue";
 import TextLink from "@/components/TextLink.vue";
+import { useDemo } from "@/composables/useDemo";
 import { useFirstView } from "@/composables/useFirstView";
 import { useSite } from "@/composables/useSite";
 import { DESKHOP_URL } from "@/utils/links";
 
 const DESKHOP_MARK = "{deskhop}";
+/** Le texte n'a plus qu'une colonne : même seuil que $narrow */
+const NARROW_WIDTH = 900;
 
 const { text } = useSite();
 const paragraphs = text.story.paragraphs.map(paragraph => paragraph.split(/({\w+})/));
 
+const areaRef = useTemplateRef("areaRef");
 const drawingRef = useTemplateRef("drawingRef");
+const paragraphsRef = useTemplateRef<HTMLElement[]>("paragraphsRef");
 const isSeen = useFirstView(drawingRef, 0.4);
+
+const current = ref(0);
+const isPointed = ref(false);
+
+function showNext() {
+  current.value = (current.value + 1) % paragraphs.length;
+}
+
+/** Le dernier paragraphe à avoir passé le milieu de l'écran */
+function followReading() {
+  const readCount = (paragraphsRef.value ?? []).filter(
+    paragraph => paragraph.getBoundingClientRect().top < innerHeight / 2
+  ).length;
+  current.value = Math.max(0, readCount - 1);
+}
+
+const { isPlaying, elapsed, restart } = useDemo(areaRef, {
+  duration: 5,
+  still: 0,
+  draw() {
+    if (isPointed.value || !isSeen.value) {
+      restart();
+    }
+    if (innerWidth <= NARROW_WIDTH) {
+      followReading();
+    }
+  },
+  finish: showNext,
+});
+
+function pointAt(index: number) {
+  isPointed.value = true;
+  current.value = index;
+}
+
+function resume() {
+  isPointed.value = false;
+}
 </script>
 
 <template>
   <feature-section id="story" class="project-story">
-    <div class="project-story-columns">
+    <div ref="areaRef">
       <div class="project-story-heading">
         <h2>{{ text.story.title }}</h2>
-        <svg
-          ref="drawingRef"
-          class="project-story-drawing"
-          :class="{ 'project-story-drawing--seen': isSeen }"
-          viewBox="0 0 520 250"
-          role="img"
-          :aria-label="text.story.drawing">
-          <g class="project-story-fill">
-            <rect x="38" y="38" width="100" height="190" rx="16" fill="#5b36e8" />
-            <circle cx="88" cy="74" r="13" fill="#ffd166" />
-            <rect x="168" y="188" width="120" height="40" rx="10" fill="#fff" />
-            <rect x="308" y="176" width="34" height="52" rx="17" fill="#fff" />
-            <rect x="378" y="108" width="128" height="92" rx="12" fill="#ff7d5c" />
-          </g>
-          <path
-            class="project-story-line"
-            pathLength="1"
-            d="M-40 220H30V46Q30 30 46 30H114Q130 30 130 46V220H30H160V190Q160 180 170 180H270Q280 180 280 190V210Q280 220 270 220H170Q160 220 160 210V190V220H317C306 220 300 212 300 203V185C300 174 307 168 317 168C327 168 334 174 334 185V203C334 212 328 220 317 220H364L372 194V112Q372 100 384 100H486Q498 100 498 112V192H372L356 220H514L498 192" />
-        </svg>
+        <div ref="drawingRef" class="project-story-stage">
+          <autoplay-toggle v-model="isPlaying" class="project-story-toggle" :elapsed="elapsed" />
+          <project-story-drawing
+            class="project-story-scenes"
+            :scene="isSeen ? current : undefined" />
+        </div>
       </div>
       <div class="project-story-text">
-        <p v-for="parts in paragraphs" :key="parts[0]">
+        <p
+          v-for="(parts, index) in paragraphs"
+          :key="parts[0]"
+          ref="paragraphsRef"
+          class="project-story-paragraph"
+          :class="{ 'project-story-paragraph--told': isSeen && index === current }"
+          @pointerenter="pointAt(index)"
+          @pointerleave="resume()">
           <template v-for="part in parts" :key="part">
             <text-link v-if="part === DESKHOP_MARK" :href="DESKHOP_URL">DeskHop</text-link>
             <span v-else v-text="part"></span>
@@ -54,58 +93,96 @@ const isSeen = useFirstView(drawingRef, 0.4);
 </template>
 
 <style lang="scss" scoped>
-@use "@/assets/mixins";
 @use "@/assets/variables";
 
 .project-story {
-  padding-block: clamp(90px, 14vh, 140px);
+  padding-block: clamp(80px, 11vh, 110px) clamp(64px, 9vh, 90px);
   background: variables.$sun;
 }
 
-.project-story-columns {
-  @include mixins.columns;
-
-  align-items: start;
+.project-story-heading {
+  display: flex;
+  gap: 40px;
+  align-items: flex-end;
+  justify-content: space-between;
 }
 
-.project-story-drawing {
-  @include mixins.drawing;
-
-  max-width: 480px;
-  margin-top: 44px;
+.project-story-stage {
+  display: flex;
+  flex: none;
+  gap: 26px;
+  align-items: flex-end;
 }
 
-.project-story-line {
-  @include mixins.self-drawing(3s);
-
-  stroke: variables.$ink;
+.project-story-scenes {
+  width: 340px;
 }
 
-.project-story-fill {
-  opacity: 0;
-  transition: opacity 0.9s 1.6s;
+.project-story-text {
+  margin-top: 34px;
+  columns: 2;
+  column-gap: variables.$column-gap;
 }
 
-.project-story-drawing--seen {
-  .project-story-line {
-    stroke-dashoffset: 0;
+.project-story-paragraph {
+  position: relative;
+  margin-bottom: 14px;
+  font-size: 17px;
+  break-inside: avoid;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 5px auto 5px -18px;
+    width: 5px;
+    border-radius: 5px;
+    background: variables.$ink;
+    transform: scaleY(0);
+    transform-origin: top;
+    transition: transform 0.45s cubic-bezier(0.3, 0.8, 0.3, 1);
   }
-
-  .project-story-fill {
-    opacity: 1;
-  }
 }
 
-.project-story-text p {
-  margin-top: 18px;
-  font-size: 20px;
+.project-story-paragraph--told::before {
+  transform: none;
 }
 
-.project-story-text p:first-child {
-  margin-top: 0;
-}
-
-.project-story-text .project-story-author {
+.project-story-author {
+  font-size: 17px;
   font-weight: 650;
+}
+
+@media (max-width: variables.$narrow) {
+  // Le dessin reste en haut de l'écran pendant toute la lecture
+  .project-story-heading {
+    display: contents;
+  }
+
+  .project-story-stage {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    margin: 14px calc(-1 * variables.$gutter) 0;
+    padding: 14px variables.$gutter 8px;
+    background: linear-gradient(variables.$sun calc(100% - 12px), transparent);
+  }
+
+  .project-story-toggle {
+    display: none;
+  }
+
+  .project-story-scenes {
+    width: 210px;
+  }
+
+  .project-story-text {
+    margin-top: 14px;
+    columns: 1;
+  }
+
+  .project-story-paragraph::before {
+    left: -12px;
+    width: 4px;
+  }
 }
 </style>
