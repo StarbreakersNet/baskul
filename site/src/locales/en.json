@@ -126,7 +126,8 @@
       "My Mac is my main computer. Next to it there is a PC, for games and for power. I wanted one keyboard and one mouse for both, and to go from one to the other without feeling a difference.",
       "The apps I tried were all very good, but each one stopped three quarters of the way to what I needed. Many come from the same source, with the same basic problem: they send the character, not the key.",
       "In the meantime, there was {deskhop}, a board that switches a keyboard and a mouse between two computers. A very good project, which I contributed to in a very small way. I had to understand HID, the language USB keyboards speak. What if an app went back to that?",
-      "One day I had had enough: I made Baskul, starting from scratch. For myself first, and as open source, because I like it and because someone else may have the same need. As soon as the mouse and keyboard worked, it was goodbye to the old ones. Not everything was perfect, but I use it every day: whatever gets in the way, I notice quickly, and I fix it. Today, it has matured to the point where I find it very good."
+      "One day I had had enough: I made Baskul, starting from scratch. For myself first, and as open source, because I like it and because someone else may have the same need. As soon as the mouse and keyboard worked, it was goodbye to the old ones. Not everything was perfect, but I use it every day: whatever gets in the way, I notice quickly, and I fix it.",
+      "Today, it has matured to the point where I find it very good. Even so, I hope people will send me feedback and want to see it evolve, and that Baskul will keep living over time."
     ],
     "author": "TheRedfoox, who started Baskul",
     "drawing": "A PC, a keyboard, a mouse and a Mac, drawn with a single line"

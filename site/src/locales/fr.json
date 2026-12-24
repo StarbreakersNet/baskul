@@ -126,7 +126,8 @@
       "Mon Mac est mon ordinateur principal. À côté, il y a un PC, pour jouer et pour la puissance. Je voulais un seul clavier et une seule souris pour les deux, et passer de l'un à l'autre sans sentir de différence.",
       "Les logiciels que j'ai essayés étaient tous très bien, mais chacun s'arrêtait aux trois quarts de mon besoin. Beaucoup viennent de la même source, avec le même problème de base : ils envoient le caractère, et non la touche.",
       "Entre-temps, il y a eu {deskhop}, une carte qui fait basculer un clavier et une souris entre deux ordinateurs. Un très bon projet, auquel j'ai un tout petit peu participé. Il m'a fallu comprendre le HID, la langue que parlent les claviers USB. Et si un logiciel revenait à cette base ?",
-      "Un jour, ras-le-bol : j'ai fait Baskul, en partant de zéro. D'abord pour moi, et en open source, parce que j'aime ça et que quelqu'un d'autre a peut-être le même besoin. Dès que la souris et le clavier ont marché, les anciens, c'était ciao. Tout n'était pas parfait, mais je m'en sers tous les jours : ce qui coince, je le vois vite, et je le corrige. Aujourd'hui, il a atteint un stade de maturité où je le trouve très bien."
+      "Un jour, ras-le-bol : j'ai fait Baskul, en partant de zéro. D'abord pour moi, et en open source, parce que j'aime ça et que quelqu'un d'autre a peut-être le même besoin. Dès que la souris et le clavier ont marché, les anciens, c'était ciao. Tout n'était pas parfait, mais je m'en sers tous les jours : ce qui coince, je le vois vite, et je le corrige.",
+      "Aujourd'hui, il a atteint un stade de maturité où je le trouve très bien. J'espère quand même que des gens me feront des retours, qu'ils auront envie de le voir évoluer, et que Baskul vivra avec le temps."
     ],
     "author": "TheRedfoox, à l'origine de Baskul",
     "drawing": "Un PC, un clavier, une souris et un Mac, dessinés d'une seule ligne"
