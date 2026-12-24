@@ -128,7 +128,6 @@
       "Entre-temps, il y a eu {deskhop}, une carte qui fait basculer un clavier et une souris entre deux ordinateurs. Un très bon projet, auquel j'ai un tout petit peu participé. Il m'a fallu comprendre le HID, la langue que parlent les claviers USB. Et si un logiciel revenait à cette base ?",
       "Un jour, ras-le-bol : j'ai fait Baskul, en partant de zéro. D'abord pour moi, et en open source, parce que j'aime ça et que quelqu'un d'autre a peut-être le même besoin. Dès que la souris et le clavier ont marché, les anciens, c'était ciao. Tout n'était pas parfait, mais je m'en sers tous les jours : ce qui coince, je le vois vite, et je le corrige. Aujourd'hui, il a atteint un stade de maturité où je le trouve très, très bien."
     ],
-    "name": "Son nom est un jeu de mots qui dit ce qu'il fait, comme ceux de Metrx et de Miroar.",
     "author": "TheRedfoox, à l'origine de Baskul",
     "drawing": "Un PC, un clavier, une souris et un Mac, dessinés d'une seule ligne"
   },

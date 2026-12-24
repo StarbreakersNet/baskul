@@ -47,7 +47,6 @@ const isSeen = useFirstView(drawingRef, 0.4);
             <span v-else v-text="part"></span>
           </template>
         </p>
-        <p>{{ text.story.name }}</p>
         <p class="project-story-author">{{ text.story.author }}</p>
       </div>
     </div>
