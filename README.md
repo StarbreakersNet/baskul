@@ -76,7 +76,7 @@ Gardez ce certificat précieusement, et nulle part ailleurs que dans votre trous
 
 ### Compiler soi-même
 
-Il faut [Rust](https://rustup.rs) et [Node.js](https://nodejs.org) 22 (pour la fenêtre de réglages). Yarn 4 est fourni par `corepack`, inclus dans Node.js. Les scripts construisent l'app avec la CLI de [Tauri](https://tauri.app).
+Il faut [Rust](https://rustup.rs) et [Node.js](https://nodejs.org) 22 (pour la fenêtre de réglages). rustup installe de lui-même la version de Rust fixée dans [`rust-toolchain.toml`](rust-toolchain.toml), la même que la CI ; Dependabot ouvre une PR à chaque nouvelle version. Yarn 4 est fourni par `corepack`, inclus dans Node.js. Les scripts construisent l'app avec la CLI de [Tauri](https://tauri.app).
 
 **macOS**
 
