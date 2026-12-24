@@ -1,3 +1,9 @@
 {
-  "files": ["Baskul-Windows.zip", "Baskul-macOS.zip", "Baskul-Linux.tar.gz"]
+  "files": [
+    "Baskul-Windows.zip",
+    "Baskul-Windows-Setup.exe",
+    "Baskul-macOS.zip",
+    "Baskul-macOS.dmg",
+    "Baskul-Linux.tar.gz"
+  ]
 }
