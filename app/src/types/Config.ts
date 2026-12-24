@@ -1,3 +1,5 @@
+import type { UpdateChannel } from "@/types/Update";
+
 export type Role = "primary" | "secondary";
 export type Edge = "left" | "right" | "top" | "bottom";
 
@@ -73,7 +75,11 @@ export interface BaskulConfig {
     notifications: boolean;
     background: "none" | "wave" | "breathing" | "current" | "ripple";
   };
-  updates: { check: boolean };
+  updates: {
+    check: boolean;
+    /** Absent : canal de la version installée */
+    channel?: UpdateChannel;
+  };
   log: { level: string };
 }
 

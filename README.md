@@ -44,7 +44,7 @@ Personne n'écrit de numéro de version. Onglet **Actions** → **release** → 
 - **Les notes** sont les lignes que chaque PR ajoute sous `## [Unreleased]`, dans [`CHANGELOG.md`](CHANGELOG.md) et [`CHANGELOG.fr.md`](CHANGELOG.fr.md). Sans aucune ligne, ni beta ni stable. Elles peuvent être retouchées dans la PR de version, sans rien recompiler.
 - **Pour voir sans publier** : cochez l'essai (`dry_run`), qui montre le numéro, les notes et ce qui a été mergé.
 
-La **Release** contient les trois archives et `SHA256SUMS`. La mise à jour intégrée ne propose que les stables : une beta ou une alpha s'installe à la main. Pousser un tag ne publie rien.
+La **Release** contient les trois archives et `SHA256SUMS`. La mise à jour intégrée suit le [canal choisi](#5-mises-à-jour) sur chaque machine. Pousser un tag ne publie rien.
 
 Le calcul du numéro, les notes, la PR de version et la publication viennent de [`release-workflows`](https://github.com/StarbreakersNet/release-workflows), partagé entre les projets : son guide dit aussi [quoi faire en cas d'échec](https://github.com/StarbreakersNet/release-workflows#when-something-goes-wrong). Baskul garde ses vérifications (`checks.yml`), sa compilation et sa signature (`build.yml`), et la liste des fichiers publiés (`.github/release.json`).
 
@@ -319,6 +319,7 @@ Le fichier complet et commenté est dans [`docs/config.exemple.toml`](docs/confi
 | `[ui]` | `theme`, `language`, `tray_icon`, `notifications` | Thème et langue de la fenêtre, icône en couleurs ou monochrome, notifications du système quand une machine se connecte ou se déconnecte (désactivées par défaut) |
 | | `arrival_bubble = true` | Bulle d'arrivée |
 | `[updates]` | `check = true` | Recherche et téléchargement automatiques des mises à jour |
+| | `channel = "stable"` / `"beta"` / `"alpha"` | Canal des nouvelles versions (sans cette ligne : celui de la version installée) |
 | `[log]` | `level = "debug"` | Journal détaillé, utile pour un diagnostic |
 
 Pour le défilement d'une pilotée macOS, commencez par `mode = "lines"`. Si la vitesse varie trop d'une app à l'autre (Safari vs Chrome), essayez `mode = "pixels"` avec `pixels_per_notch` entre 60 et 120. Pour retrouver le défilement de Mac Mouse Fix, choisissez `mode = "smooth"` avec la même vitesse et la même douceur que dans Mac Mouse Fix.
@@ -329,9 +330,12 @@ Pour le défilement d'une pilotée macOS, commencez par `mode = "lines"`. Si la 
 
 ## 5. Mises à jour
 
-Peu après son démarrage, puis toutes les six heures, Baskul cherche une nouvelle version dans les [Releases](https://github.com/StarbreakersNet/baskul/releases). S'il en trouve une, il la télécharge en arrière-plan et vérifie son empreinte SHA-256. Il ne reste plus qu'à cliquer sur **Redémarrer pour mettre à jour** : dans le menu de l'icône, dans le bandeau de la fenêtre de Baskul, ou dans la page À propos (qui permet aussi de chercher tout de suite). Baskul remplace ses programmes et redémarre dans la nouvelle version ; lancée depuis la fenêtre de Baskul, la mise à jour la rouvre ensuite.
+Peu après son démarrage, puis toutes les six heures, Baskul cherche une nouvelle version de son canal dans les [Releases](https://github.com/StarbreakersNet/baskul/releases). S'il en trouve une, il la télécharge en arrière-plan et vérifie son empreinte SHA-256. Il ne reste plus qu'à cliquer sur **Redémarrer pour mettre à jour** : dans le menu de l'icône, dans le bandeau de la fenêtre de Baskul, ou dans la page À propos (qui permet aussi de chercher tout de suite). Baskul remplace ses programmes et redémarre dans la nouvelle version ; lancée depuis la fenêtre de Baskul, la mise à jour la rouvre ensuite.
 
 - **Toutes les machines en une fois** : sur la principale, « Tout mettre à jour » (bandeau de la fenêtre) ou « Mettre à jour toutes les machines » (menu de l'icône). Chaque machine connectée télécharge elle-même la nouvelle version ; si l'une n'y arrive pas, rien n'est installé. Les pilotées l'installent ensuite et redémarrent, puis la principale. La fenêtre montre où en est chaque machine. Une pilotée sous Linux, ou trop ancienne pour connaître cette fonction, est à mettre à jour sur place ; une pilotée éteinte ou déconnectée aussi, si la nouvelle version ne se connecte plus à l'ancienne.
+- **Canal** (« Canal de mise à jour », page Avancé) : *stable*, *beta* (les nouveautés en avance) ou *alpha* (des essais). Une beta reçoit aussi les stables, et une alpha tout ce qui est plus récent. Une beta ou une alpha installée à la main garde son canal, tant qu'aucun autre n'est choisi. De retour sur un canal plus calme, la version installée reste en place jusqu'à ce qu'il la dépasse.
+- **Le canal de la principale l'emporte** avec « Tout mettre à jour » : une pilotée en stable installe aussi la beta ou l'alpha que la principale demande. Une pilotée en 0.12.2 ou plus ancienne ne connaît pas les canaux : installez-y la première beta à la main.
+- **Revenir à la main à la 0.12.2 ou à une version plus ancienne** : retirez d'abord la ligne `channel` de `config.toml`, que ces versions refusent.
 - Mettez à jour **toutes les machines** : des versions trop différentes ne se connectent pas (le menu affiche « versions incompatibles »).
 - macOS : Baskul.app est remplacée là où elle se trouve ; il faut donc pouvoir écrire dans son dossier (c'est le cas d'un compte administrateur dans Applications). Les versions publiées sont toutes signées avec le même certificat : macOS garde l'autorisation **Accessibilité** après une mise à jour. Si elle est tout de même redemandée (passage depuis la 0.7.1 ou une version antérieure, signées autrement), activez de nouveau **Baskul** dans les Réglages, et Baskul redémarre tout seul (voir [Dépannage](#6-dépannage)).
 - Windows : les programmes sont remplacés dans leur dossier (les anciens, renommés en `.old`, sont effacés au démarrage suivant).

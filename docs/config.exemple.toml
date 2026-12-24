@@ -180,6 +180,10 @@ tray_icon = "color"
 arrival_bubble = true
 
 [updates]
+# Canal des nouvelles versions : "stable", "beta" (les nouveautés en avance) ou
+# "alpha" (des essais). Exemple : channel = "beta". Sans cette ligne, celui de
+# la version installée.
+#
 # Recherche les nouvelles versions de Baskul (au démarrage puis toutes les six
 # heures) et les télécharge en arrière-plan ; « Redémarrer pour mettre à
 # jour » (menu de l'icône ou app de réglages) les installe.

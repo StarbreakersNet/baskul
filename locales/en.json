@@ -430,6 +430,22 @@
         "commandsHelp": "For other apps (Keyboard Maestro, Shortcuts, AutoHotkey…): the keyboard and mouse move to a computer by name, or to this one (here). Add --at 0.5,0.5 to place the pointer at a point on the screen, and --no-bubble to skip the arrival bubble. “status” shows Baskul's state. “Copy” gives the full command, with Baskul's path:",
         "updates": "Automatic updates",
         "updatesHelp": "Looks for new versions and downloads them; a restart installs them.",
+        "channel": {
+          "label": "Update channel",
+          "names": {
+            "stable": "Stable",
+            "beta": "Beta",
+            "alpha": "Alpha"
+          },
+          "help": {
+            "stable": "Versions already tried in beta. An installed beta or alpha stays until a newer stable version.",
+            "beta": "New features early. Expect some bugs.",
+            "alpha": "Experiments that may not work at all."
+          },
+          "alphaTitle": "Switch to the alpha channel?",
+          "alphaText": "An alpha may stop Baskul from starting. You would then have to reinstall the stable version by hand, from GitHub.",
+          "alphaConfirm": "Switch to alpha"
+        },
         "maintenance": "Baskul",
         "files": "Files"
       },

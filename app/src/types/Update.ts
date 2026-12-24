@@ -1,3 +1,6 @@
+/** Voir `core/src/version.rs` */
+export type UpdateChannel = "stable" | "beta" | "alpha";
+
 /** Voir `src/update.rs` */
 export type UpdateState =
   | { state: "idle" | "checking" | "upToDate" }
@@ -27,6 +30,7 @@ export interface UpdateAllInfo {
 
 export type UpdateInfo = UpdateState & {
   current: string;
+  channel: UpdateChannel;
   checkedAt: number | null;
   /** Installation automatique possible sur ce système */
   canInstall: boolean;

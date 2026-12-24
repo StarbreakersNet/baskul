@@ -6,6 +6,7 @@
 
 use crate::hotkey::Hotkey;
 use crate::protocol::{DEFAULT_PORT, Edge, Role};
+use crate::version::Channel;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -216,11 +217,14 @@ pub struct UpdatesCfg {
     /// Recherche les nouvelles versions (au démarrage puis toutes les six
     /// heures) et les télécharge ; un redémarrage les installe.
     pub check: bool,
+    /// Absent : canal de la version installée.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub channel: Option<Channel>,
 }
 
 impl Default for UpdatesCfg {
     fn default() -> Self {
-        UpdatesCfg { check: true }
+        UpdatesCfg { check: true, channel: None }
     }
 }
 
@@ -512,6 +516,7 @@ pub struct Settings {
     /// Sans bulle d'arrivée quand cette commande a placé le curseur.
     pub arrival_hides_bubble: bool,
     pub check_updates: bool,
+    pub update_channel: Option<Channel>,
     pub switch_hotkey: Option<Hotkey>,
     pub return_hotkey: Option<Hotkey>,
     pub next_hotkey: Option<Hotkey>,
@@ -608,6 +613,7 @@ impl Config {
             arrival_command: Some(self.arrival.command.trim().to_string()).filter(|c| !c.is_empty()),
             arrival_hides_bubble: self.arrival.hide_bubble,
             check_updates: self.updates.check,
+            update_channel: self.updates.channel,
             switch_hotkey,
             return_hotkey,
             next_hotkey,
@@ -1121,6 +1127,10 @@ notifications = false
 background = "current"
 
 [updates]
+# Canal des nouvelles versions : "stable", "beta" (les nouveautés en avance) ou
+# "alpha" (des essais). Exemple : channel = "beta". Sans cette ligne, celui de
+# la version installée.
+#
 # Recherche les nouvelles versions de Baskul (au démarrage puis toutes les six
 # heures) et les télécharge en arrière-plan ; "Redémarrer pour mettre à
 # jour" (menu de l'icône ou app de réglages) les installe.
@@ -1187,6 +1197,15 @@ mod tests {
         let programs = |text: &str| Config::parse(text).unwrap().validate().unwrap().activity_programs;
         assert!(programs(base).is_empty());
         assert_eq!(programs(&format!("{base}programs = [\" Veyra \", \"\"]\n")), ["Veyra"]);
+    }
+
+    #[test]
+    fn update_channel_is_written_only_once_chosen() {
+        let text = default_config_text("primary", "abcd-efgh-jkmn-pqrs");
+        assert_eq!(Config::parse(&text).unwrap().validate().unwrap().update_channel, None);
+        let out = edited(&text, |c| c.updates.channel = Some(Channel::Beta));
+        assert!(out.contains("check = true\nchannel = \"beta\"\n"));
+        assert_eq!(Config::parse(&out).unwrap().validate().unwrap().update_channel, Some(Channel::Beta));
     }
 
     #[test]
