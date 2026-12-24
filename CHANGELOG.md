@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/) and the v
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-24
+
 ### Added
 
 - Update channel, in the advanced settings: stable, beta (new features early) or alpha (experiments). "Update all" also brings the other machines to the primary's beta or alpha
