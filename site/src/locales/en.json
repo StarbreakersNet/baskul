@@ -17,10 +17,7 @@
     "pause": "Pause"
   },
   "hero": {
-    "title": [
-      "Two keyboards, two mice?",
-      "Draw a line under that."
-    ],
+    "title": ["Two keyboards, two mice?", "Draw a line under that."],
     "text": "Baskul shares a single keyboard, a single mouse and your clipboard between your computers. Scroll down, we'll untangle it all.",
     "download": "Download",
     "code": "See the code"
@@ -66,12 +63,7 @@
     "title": "Arrange them like on your desk",
     "text": "Drag the screens to match where yours are. Next to each other: the cursor goes through the edge. Too far apart? One keyboard shortcut, and it's there.",
     "drawing": "A grid where four screens can be moved, with the mouse or the arrow keys",
-    "screens": [
-      "Office",
-      "Studio",
-      "Laptop",
-      "Lounge"
-    ],
+    "screens": ["Office", "Studio", "Laptop", "Lounge"],
     "shortcut": "Shortcut",
     "hint": "Click a screen to go there, drag it to move it."
   },
@@ -79,21 +71,12 @@
     "title": "Copied here, pasted there",
     "text": "Text, an image in its original format, a whole folder. A password copied from a password manager stays where it is.",
     "drawing": "What you copy goes from one computer to the other",
-    "goods": [
-      "Text",
-      "Image",
-      "Folder",
-      "Password"
-    ]
+    "goods": ["Text", "Image", "Folder", "Password"]
   },
   "cipher": {
     "title": "Unreadable along the way",
     "text": "Everything that goes from one computer to the other is encrypted. Someone listening to your network would only see a scribble. On arrival, your message is intact.",
-    "stages": [
-      "What you type",
-      "What travels",
-      "What arrives"
-    ],
+    "stages": ["What you type", "What travels", "What arrives"],
     "drawing": "Your message gets tangled along the way, then becomes readable again",
     "label": "Write your own",
     "message": "coffee is ready"
@@ -163,10 +146,7 @@
       "systems": [
         {
           "title": "On Windows",
-          "steps": [
-            "Click More info",
-            "Then Run anyway"
-          ]
+          "steps": ["Click More info", "Then Run anyway"]
         },
         {
           "title": "On macOS",

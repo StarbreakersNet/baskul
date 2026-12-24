@@ -17,10 +17,7 @@
     "pause": "Mettre en pause"
   },
   "hero": {
-    "title": [
-      "Deux claviers, deux souris ?",
-      "Tirez un trait dessus."
-    ],
+    "title": ["Deux claviers, deux souris ?", "Tirez un trait dessus."],
     "text": "Baskul partage un seul clavier, une seule souris et votre presse-papiers entre vos ordinateurs. Descendez, on démêle tout ça.",
     "download": "Télécharger",
     "code": "Voir le code"
@@ -66,12 +63,7 @@
     "title": "Placez-les comme sur votre bureau",
     "text": "Faites glisser les écrans pour reproduire la place des vôtres. Deux voisins : le curseur passe par le bord. Trop loin ? Un raccourci clavier, et il y est.",
     "drawing": "Une grille où déplacer quatre écrans, avec la souris ou les flèches du clavier",
-    "screens": [
-      "Bureau",
-      "Atelier",
-      "Portable",
-      "Salon"
-    ],
+    "screens": ["Bureau", "Atelier", "Portable", "Salon"],
     "shortcut": "Raccourci",
     "hint": "Cliquez sur un écran pour y passer, tirez-le pour le déplacer."
   },
@@ -79,21 +71,12 @@
     "title": "Copié ici, collé là",
     "text": "Du texte, une image dans son format d'origine, un dossier entier. Un mot de passe copié depuis un gestionnaire, lui, reste où il est.",
     "drawing": "Ce que vous copiez passe d'un ordinateur à l'autre",
-    "goods": [
-      "Texte",
-      "Image",
-      "Dossier",
-      "Mot de passe"
-    ]
+    "goods": ["Texte", "Image", "Dossier", "Mot de passe"]
   },
   "cipher": {
     "title": "En chemin, illisible",
     "text": "Tout ce qui passe d'un ordinateur à l'autre est chiffré. Quelqu'un qui écouterait votre réseau n'y verrait qu'un gribouillis. À l'arrivée, votre message est intact.",
-    "stages": [
-      "Ce que vous écrivez",
-      "Ce qui circule",
-      "Ce qui arrive"
-    ],
+    "stages": ["Ce que vous écrivez", "Ce qui circule", "Ce qui arrive"],
     "drawing": "Votre message s'emmêle en chemin, puis redevient lisible",
     "label": "Écrivez le vôtre",
     "message": "le café est prêt"
@@ -163,10 +146,7 @@
       "systems": [
         {
           "title": "Sur Windows",
-          "steps": [
-            "Cliquez sur Informations complémentaires",
-            "Puis sur Exécuter quand même"
-          ]
+          "steps": ["Cliquez sur Informations complémentaires", "Puis sur Exécuter quand même"]
         },
         {
           "title": "Sur macOS",
