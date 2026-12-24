@@ -45,6 +45,7 @@ La colonne "Version" aide à choisir le type demandé par le workflow `release` 
 | `app` | `app/src-tauri/` : exécutable Tauri, icône |
 | `front` | `app/src/` : fenêtre de réglages |
 | `i18n` | `locales/` |
+| `site` | `site/` : site de présentation |
 | `deps` | Mise à jour de dépendances |
 | `release` | Publication d'une version |
 
