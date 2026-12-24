@@ -36,12 +36,14 @@ Personne n'écrit de numéro de version. Onglet **Actions** → **release** → 
 
 | Canal | Branche | Numéro | Ce qui se passe |
 |---|---|---|---|
-| **beta** | `main` | `0.13.0-beta.1` | Vérifiée, compilée et publiée aussitôt |
+| **beta** | `main` | `0.13.0-beta.1` | Vérifiée et compilée, puis publiée dès l'accord de l'équipe `release-approvers` |
 | **alpha** | la branche à essayer | `0.13.0-alpha.1` | Pareil |
-| **stable** | `main`, ou une branche `fix/…` partie de la dernière stable pour un correctif urgent | `0.13.0` | Vérifiée et compilée, puis une PR de version s'ouvre : **la merger publie la version, la fermer ne publie rien** |
+| **stable** | `main`, ou une branche `fix/…` partie de la dernière stable pour un correctif urgent | `0.13.0` | Vérifiée et compilée, puis une PR de version s'ouvre : l'équipe l'approuve, **la merger publie la version, la fermer ne publie rien** |
 
 - **Le numéro** se compte depuis la dernière stable, avec le type choisi : `patch`, `minor` ou `major`. Le plus grand type l'emporte jusqu'à la stable suivante.
 - **Les notes** sont les lignes que chaque PR ajoute sous `## [Unreleased]`, dans [`CHANGELOG.md`](CHANGELOG.md) et [`CHANGELOG.fr.md`](CHANGELOG.fr.md). Sans aucune ligne, ni beta ni stable. Elles peuvent être retouchées dans la PR de version, sans rien recompiler.
+- **L'accord de l'équipe** : pour une beta ou une alpha, un membre ouvre l'exécution, puis **Review deployments** → **Approve and deploy**. Sans réponse, la version attend, et la `release` suivante aussi. L'équipe et les réglages sont décrits dans le [guide](https://github.com/StarbreakersNet/release-workflows#9-optional-a-group-approves-every-version).
+- **Entre le lancement de `release` et la publication**, ne mergez aucune PR qui modifie `.github/workflows` : GitHub refuserait de créer la branche ou le tag de la version.
 - **Pour voir sans publier** : cochez **Dry run**, qui montre le numéro, les notes et ce qui a été mergé.
 
 La **Release** contient les trois archives et `SHA256SUMS`. La mise à jour intégrée suit le [canal choisi](#5-mises-à-jour) sur chaque machine. Pousser un tag ne publie rien.
