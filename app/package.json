@@ -28,7 +28,7 @@
     "vue-router": "^5.4.0"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2.12.3",
+    "@tauri-apps/cli": "^2.13.1",
     "@types/node": "^22.18.11",
     "@vitejs/plugin-vue": "^6.0.10",
     "@vue/eslint-config-prettier": "^10.2.0",
