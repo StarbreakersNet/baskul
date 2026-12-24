@@ -33,5 +33,6 @@ pub mod services;
 pub mod smooth;
 pub mod status;
 pub mod switch;
+pub mod version;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

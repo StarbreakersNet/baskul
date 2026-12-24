@@ -38,7 +38,7 @@ mod update_all;
 #[allow(unused_imports)]
 use baskul_core::{
     capture, clipboard, config, crypto, discovery, gamepad, geometry, hotkey, iface, keymap, latency, net, primary,
-    protocol, secondary, services, smooth, status,
+    protocol, secondary, services, smooth, status, version,
 };
 
 use std::fs::File;
@@ -265,6 +265,7 @@ pub fn prepare() -> Prepared {
     };
     i18n::init(settings.ui.language);
     update::cleanup();
+    update::start_channel(&path, settings.update_channel);
     if settings.check_updates {
         update::start_auto_check();
     }

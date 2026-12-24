@@ -10,7 +10,8 @@ use crate::i18n;
 use crate::net::{LinkHandle, PeerId};
 use crate::protocol::{Message, Role, UpdateMessage, UpdateProgress, UpdateReport};
 use crate::services;
-use crate::update::{self, is_newer};
+use crate::update;
+use crate::version::is_newer;
 use serde::Serialize;
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -121,7 +122,7 @@ fn prepare_here(order: u64, version: String) {
         let is_ready = update::ready_version().is_some_and(|ready| !is_newer(&version, &ready));
         if is_newer(&version, crate::VERSION) && !is_ready {
             log::info!("la machine principale demande la version {version}");
-            update::prepare_latest();
+            update::prepare_requested(&version);
         }
         ANSWERED.store(order, Ordering::Release);
     });

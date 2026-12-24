@@ -1,18 +1,20 @@
-//! Mises à jour, façon Discord : Baskul cherche une nouvelle version parmi
-//! les Releases de GitHub, la télécharge en arrière-plan et vérifie son
+//! Mises à jour, façon Discord : Baskul cherche la dernière version de son
+//! canal parmi les Releases de GitHub, la télécharge en arrière-plan et vérifie son
 //! empreinte SHA-256 ; il ne reste qu'à redémarrer pour l'installer (menu de
 //! l'icône ou fenêtre de réglages).
 //!
 //! Les téléchargements passent par `curl`, présent sur macOS et sur Windows
 //! (depuis Windows 10 1803) : aucune bibliothèque TLS à embarquer.
 
+use crate::config;
 use crate::i18n;
 use crate::protocol::UpdateProgress;
+use crate::version::{Channel, Version, is_newer};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 /// Dépôt dont les Releases sont suivies.
@@ -22,6 +24,7 @@ const FIRST_CHECK: Duration = Duration::from_secs(30);
 const CHECK_EVERY: Duration = Duration::from_secs(6 * 3600);
 /// Fichier des empreintes publié avec chaque Release.
 const SUMS: &str = "SHA256SUMS";
+const NOT_PUBLISHED: &str = "aucune version publiée (dépôt introuvable ou privé)";
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "state", rename_all = "camelCase")]
@@ -67,6 +70,30 @@ struct Shared {
 
 static SHARED: Mutex<Shared> = Mutex::new(Shared { state: State::Idle, checked_at: None, archive: None, busy: false });
 
+static CHANNEL: OnceLock<Channel> = OnceLock::new();
+
+/// Au démarrage. Une beta ou une alpha installée à la main enregistre son canal :
+/// sa machine y reste une fois passée à la stable du même numéro.
+pub fn start_channel(config_path: &Path, chosen: Option<Channel>) {
+    let channel = chosen.unwrap_or_else(|| Channel::of(crate::VERSION));
+    let _ = CHANNEL.set(channel);
+    if chosen.is_none() && channel != Channel::Stable {
+        if let Err(e) = save_channel(config_path, channel) {
+            log::warn!("canal de mise à jour non enregistré : {e}");
+        }
+    }
+}
+
+fn save_channel(config_path: &Path, channel: Channel) -> Result<(), String> {
+    let (mut cfg, _) = config::load_or_create(config_path)?;
+    cfg.updates.channel = Some(channel);
+    config::write_config(config_path, &cfg)
+}
+
+fn channel() -> Channel {
+    *CHANNEL.get_or_init(|| Channel::of(crate::VERSION))
+}
+
 fn shared() -> std::sync::MutexGuard<'static, Shared> {
     SHARED.lock().unwrap_or_else(|e| e.into_inner())
 }
@@ -84,6 +111,7 @@ pub fn info() -> serde_json::Value {
     let s = shared();
     let mut v = serde_json::to_value(&s.state).unwrap_or_default();
     v["current"] = crate::VERSION.into();
+    v["channel"] = serde_json::json!(channel());
     v["checkedAt"] = s.checked_at.into();
     v["canInstall"] = can_install().into();
     v["releases"] = format!("https://github.com/{REPO}/releases").into();
@@ -140,15 +168,30 @@ fn check(manual: bool) {
         s.busy = true;
         s.state = State::Checking;
     }
-    search(manual);
+    search(manual, channel());
 }
 
 /// Cherche et télécharge la dernière version, et attend la fin. Une version
 /// déjà prête est gardée, sauf si une plus récente est parue depuis.
 pub fn prepare_latest() {
+    prepare(channel());
+}
+
+/// Pareil, pour la version que demande la principale, même si le canal de cette
+/// machine ne la propose pas.
+pub fn prepare_requested(version: &str) {
+    prepare(channel_reaching(version, channel()));
+}
+
+/// Le moins stable des deux canaux, celui de `version` et `own`.
+fn channel_reaching(version: &str, own: Channel) -> Channel {
+    own.min(Channel::of(version))
+}
+
+fn prepare(channel: Channel) {
     match reserve() {
-        Some(State::Ready { version, .. }) => refresh(&version),
-        Some(_) => search(true),
+        Some(State::Ready { version, .. }) => refresh(&version, channel),
+        Some(_) => search(true, channel),
         None => {}
     }
 }
@@ -176,8 +219,8 @@ fn reserve() -> Option<State> {
 }
 
 /// Remplace la version `ready`, déjà téléchargée, si une plus récente est parue.
-fn refresh(ready: &str) {
-    let newer = find_update().unwrap_or_else(|e| {
+fn refresh(ready: &str, channel: Channel) {
+    let newer = find_update(channel).unwrap_or_else(|e| {
         log::warn!("recherche de mise à jour : {e}");
         None
     });
@@ -194,8 +237,8 @@ fn refresh(ready: &str) {
     }
 }
 
-fn search(manual: bool) {
-    let result = find_update();
+fn search(manual: bool, channel: Channel) {
+    let result = find_update(channel);
     {
         let mut s = shared();
         s.checked_at = Some(now_ms());
@@ -263,6 +306,8 @@ struct GhRelease {
     tag_name: String,
     html_url: String,
     #[serde(default)]
+    prerelease: bool,
+    #[serde(default)]
     body: Option<String>,
     #[serde(default)]
     assets: Vec<GhAsset>,
@@ -294,47 +339,54 @@ fn asset_name() -> &'static str {
     }
 }
 
-fn find_update() -> Result<Option<Release>, String> {
-    let url = format!("https://api.github.com/repos/{REPO}/releases/latest");
+fn find_update(channel: Channel) -> Result<Option<Release>, String> {
+    let url = format!("https://api.github.com/repos/{REPO}/releases?per_page=100");
     let out = curl().args(["-H", "Accept: application/vnd.github+json", &url]).output().map_err(curl_missing)?;
     if !out.status.success() {
         let err = String::from_utf8_lossy(&out.stderr);
         return Err(if err.contains("404") {
-            "aucune version publiée (dépôt introuvable ou privé)".into()
+            NOT_PUBLISHED.into()
         } else {
             format!("GitHub injoignable ({})", err.trim())
         });
     }
-    parse_release(&String::from_utf8_lossy(&out.stdout), crate::VERSION, asset_name())
+    parse_releases(&String::from_utf8_lossy(&out.stdout), crate::VERSION, channel, asset_name())
 }
 
-fn parse_release(json: &str, current: &str, asset: &str) -> Result<Option<Release>, String> {
-    let r: GhRelease = serde_json::from_str(json).map_err(|e| format!("réponse de GitHub illisible : {e}"))?;
-    let version = r.tag_name.trim().trim_start_matches(['v', 'V']).to_string();
-    if !is_newer(&version, current) {
-        return Ok(None);
+/// La version la plus récente que `channel` accepte, si elle dépasse `current`.
+fn parse_releases(json: &str, current: &str, channel: Channel, asset: &str) -> Result<Option<Release>, String> {
+    let releases: Vec<GhRelease> =
+        serde_json::from_str(json).map_err(|e| format!("réponse de GitHub illisible : {e}"))?;
+    if releases.is_empty() {
+        return Err(NOT_PUBLISHED.into());
     }
-    let find = |name: &str| r.assets.iter().find(|a| a.name == name).cloned();
-    Ok(Some(Release {
-        notes: r.body.unwrap_or_default(),
-        url: r.html_url,
-        asset: find(asset),
-        sums: find(SUMS),
-        version,
-    }))
+    let newest = releases
+        .into_iter()
+        .filter_map(|r| Some((r.version()?, r)))
+        .filter(|(version, _)| channel.accepts(*version))
+        .max_by_key(|(version, _)| *version);
+    Ok(newest.map(|(_, r)| r.into_release(asset)).filter(|r| is_newer(&r.version, current)))
 }
 
-/// Numéros de version (`0.7.1` → `[0, 7, 1]`) ; un suffixe (`-beta`) est
-/// ignoré.
-fn version_numbers(v: &str) -> Option<Vec<u64>> {
-    let v = v.split(['-', '+']).next()?;
-    v.split('.').map(|n| n.parse().ok()).collect()
-}
+impl GhRelease {
+    fn number(&self) -> &str {
+        self.tag_name.trim().trim_start_matches(['v', 'V'])
+    }
 
-pub fn is_newer(candidate: &str, current: &str) -> bool {
-    match (version_numbers(candidate), version_numbers(current)) {
-        (Some(a), Some(b)) => a > b,
-        _ => false,
+    /// Une stable encore marquée "pre-release" sur GitHub n'est pas publiée pour tous.
+    fn version(&self) -> Option<Version> {
+        Version::parse(self.number()).filter(|v| v.channel() != Channel::Stable || !self.prerelease)
+    }
+
+    fn into_release(self, asset: &str) -> Release {
+        let find = |name: &str| self.assets.iter().find(|a| a.name == name).cloned();
+        Release {
+            version: self.number().to_string(),
+            asset: find(asset),
+            sums: find(SUMS),
+            notes: self.body.unwrap_or_default(),
+            url: self.html_url,
+        }
     }
 }
 
@@ -641,19 +693,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn versions_compare_numerically() {
-        assert!(is_newer("0.7.0", "0.6.0"));
-        assert!(is_newer("0.10.0", "0.9.3"));
-        assert!(is_newer("1.0.0", "0.99.99"));
-        assert!(!is_newer("0.6.0", "0.6.0"));
-        assert!(!is_newer("0.5.9", "0.6.0"));
-        assert!(!is_newer("pas-une-version", "0.6.0"));
-        assert!(!is_newer("0.7.0-beta", "0.7.0"));
-    }
-
-    #[test]
     fn release_is_read_from_github_json() {
-        let json = r#"{
+        let json = r#"[{
             "tag_name": "v0.7.1",
             "html_url": "https://github.com/StarbreakersNet/baskul/releases/tag/0.7.1",
             "body": "Corrections",
@@ -662,7 +703,8 @@ mod tests {
                 {"name": "Baskul-Windows.zip", "size": 999, "browser_download_url": "https://x/win.zip"},
                 {"name": "SHA256SUMS", "size": 300, "browser_download_url": "https://x/sums"}
             ]
-        }"#;
+        }]"#;
+        let parse_release = |json, current, asset| parse_releases(json, current, Channel::Stable, asset);
         let r = parse_release(json, "0.7.0", "Baskul-Windows.zip").unwrap().unwrap();
         assert_eq!(r.version, "0.7.1");
         assert_eq!(r.notes, "Corrections");
@@ -673,6 +715,70 @@ mod tests {
         // Pas d'archive pour ce système.
         assert_eq!(parse_release(json, "0.7.0", "Baskul-Linux.tar.gz").unwrap().unwrap().asset, None);
         assert!(parse_release("<html>", "0.7.0", "x").is_err());
+    }
+
+    /// Dans l'ordre de GitHub : par date, pas par numéro.
+    fn published(tags: &[(&str, bool)]) -> String {
+        let releases: Vec<_> = tags
+            .iter()
+            .map(|(tag, prerelease)| serde_json::json!({ "tag_name": tag, "html_url": "", "prerelease": prerelease }))
+            .collect();
+        serde_json::json!(releases).to_string()
+    }
+
+    fn found(json: &str, current: &str, channel: Channel) -> Option<String> {
+        parse_releases(json, current, channel, "").unwrap().map(|r| r.version)
+    }
+
+    #[test]
+    fn each_channel_gets_its_newest_version() {
+        let json = published(&[
+            ("0.12.3", false),
+            ("0.14.0-alpha.1", true),
+            ("0.13.0-beta.10", true),
+            ("0.13.0-beta.9", true),
+            ("nightly", true),
+            ("0.12.2", false),
+        ]);
+        assert_eq!(found(&json, "0.12.2", Channel::Stable).as_deref(), Some("0.12.3"));
+        assert_eq!(found(&json, "0.13.0-beta.9", Channel::Beta).as_deref(), Some("0.13.0-beta.10"));
+        assert_eq!(found(&json, "0.12.2", Channel::Alpha).as_deref(), Some("0.14.0-alpha.1"));
+        assert_eq!(found(&json, "0.13.0-beta.10", Channel::Beta), None);
+        // De retour sur le canal stable : la beta installée reste.
+        assert_eq!(found(&json, "0.13.0-beta.10", Channel::Stable), None);
+    }
+
+    #[test]
+    fn a_beta_moves_on_to_its_stable() {
+        let json = published(&[("0.13.0", false), ("0.13.0-beta.3", true)]);
+        for channel in [Channel::Stable, Channel::Beta, Channel::Alpha] {
+            assert_eq!(found(&json, "0.13.0-beta.3", channel).as_deref(), Some("0.13.0"));
+        }
+    }
+
+    #[test]
+    fn a_stable_number_marked_as_a_pre_release_is_not_offered() {
+        let json = published(&[("0.13.0", true), ("0.12.3", false)]);
+        assert_eq!(found(&json, "0.12.2", Channel::Alpha).as_deref(), Some("0.12.3"));
+        assert_eq!(parse_releases("[]", "0.12.2", Channel::Stable, ""), Err(NOT_PUBLISHED.into()));
+    }
+
+    #[test]
+    fn a_requested_version_is_reached_from_a_calmer_channel() {
+        assert_eq!(channel_reaching("0.13.0-beta.1", Channel::Stable), Channel::Beta);
+        assert_eq!(channel_reaching("0.13.0", Channel::Beta), Channel::Beta);
+        assert_eq!(channel_reaching("0.13.0", Channel::Stable), Channel::Stable);
+    }
+
+    #[test]
+    fn the_channel_is_saved_with_the_other_settings() {
+        let path = std::env::temp_dir().join(format!("baskul-channel-test-{}.toml", std::process::id()));
+        let (before, _) = config::load_or_create(&path).unwrap();
+        save_channel(&path, Channel::Beta).unwrap();
+        let (after, _) = config::load_or_create(&path).unwrap();
+        assert_eq!(after.updates.channel, Some(Channel::Beta));
+        assert_eq!(after.network.secret, before.network.secret);
+        let _ = std::fs::remove_file(&path);
     }
 
     #[test]

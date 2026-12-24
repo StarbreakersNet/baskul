@@ -188,6 +188,7 @@ function updateInfo(): UpdateInfo {
       ? { state: "ready", version: NEW_VERSION, notes: "", url: "" }
       : { state: "upToDate" }),
     current: VERSION,
+    channel: "stable",
     checkedAt: Date.now() - 3_600_000,
     canInstall: true,
     releases: "https://github.com/StarbreakersNet/baskul/releases",
