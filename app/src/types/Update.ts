@@ -17,10 +17,10 @@ export type MachineStep =
 
 export type MachineUpdate = MachineStep & { name: string };
 
-/** Mise à jour de toutes les machines depuis la principale : voir `src/update_all.rs` */
+/** Mise à jour de toutes les machines : voir `src/update_all.rs` */
 export interface UpdateAllInfo {
   available: boolean;
-  /** Pilotées connectées, plus anciennes que cette machine */
+  /** Machines plus anciennes que les autres */
   outdated: string[];
   phase: "idle" | "preparing" | "installing" | "finished" | "failed";
   version: string | null;

@@ -1,18 +1,23 @@
-//! Mise à jour de toutes les machines depuis la principale, en deux temps :
+//! Mise à jour de toutes les machines, menée par la principale, en deux temps :
 //! chaque machine télécharge et vérifie d'abord la nouvelle version, puis les
 //! pilotées l'installent, et la principale en dernier.
 //!
 //! Rien n'est installé tant qu'une machine n'a pas fini de se préparer : deux
 //! versions dont le protocole diffère ne se connectent plus, et une machine
 //! laissée en arrière ne pourrait plus être mise à jour à distance.
+//!
+//! Une pilotée peut la lancer aussi : elle le demande à la principale, qui lui
+//! envoie en retour où en est chaque machine.
 
 use crate::i18n;
 use crate::net::{LinkHandle, PeerId};
-use crate::protocol::{Message, Role, UpdateMessage, UpdateProgress, UpdateReport};
+use crate::protocol::{
+    InstalledVersion, MachineUpdate as Machine, Message, Role, UpdateMessage, UpdateOverview, UpdatePhase as Phase,
+    UpdateProgress, UpdateReport, UpdateRun, UpdateStep as Step,
+};
 use crate::services;
 use crate::update;
 use crate::version::is_newer;
-use serde::Serialize;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -29,57 +34,24 @@ const LOST_GRACE: Duration = Duration::from_secs(15);
 /// Plus long que le téléchargement le plus long (voir `update::download`).
 const PREPARE_TIMEOUT: Duration = Duration::from_secs(35 * 60);
 const INSTALL_TIMEOUT: Duration = Duration::from_secs(2 * 60);
+/// Attente de la réponse de la principale à un lancement demandé d'ici.
+const LAUNCH_TIMEOUT: Duration = Duration::from_secs(3);
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-enum Phase {
-    Idle,
-    Preparing,
-    Installing,
-    Finished,
-    Failed,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(tag = "step", rename_all = "camelCase")]
-enum Step {
-    Preparing {
-        done: u64,
-        total: u64,
-    },
-    Ready,
-    Installing,
-    Updated,
-    /// À mettre à jour sur place (Linux, ou version trop ancienne).
-    Manual,
-    Failed {
-        message: String,
-    },
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-struct Machine {
-    name: String,
-    #[serde(flatten)]
-    step: Step,
-}
-
-struct Run {
-    phase: Phase,
-    version: Option<String>,
-    error: Option<String>,
-    machines: Vec<Machine>,
-}
-
-static RUN: Mutex<Run> = Mutex::new(Run { phase: Phase::Idle, version: None, error: None, machines: Vec::new() });
+static RUN: Mutex<UpdateRun> = Mutex::new(UpdateRun::IDLE);
 
 /// Principale : dernier `Report` de chaque pilotée.
 static REPORTS: Mutex<Option<HashMap<PeerId, UpdateReport>>> = Mutex::new(None);
 
+/// Principale : pilotées qui ont demandé les `Overview`.
+static FOLLOWERS: Mutex<Vec<PeerId>> = Mutex::new(Vec::new());
+
 /// Pilotée : dernier `Prepare` terminé.
 static ANSWERED: AtomicU64 = AtomicU64::new(0);
 
-fn run_state() -> std::sync::MutexGuard<'static, Run> {
+/// Pilotée : dernier `Overview`, avec la connexion d'où il vient.
+static RECEIVED: Mutex<Option<(PeerId, UpdateOverview)>> = Mutex::new(None);
+
+fn run_state() -> std::sync::MutexGuard<'static, UpdateRun> {
     RUN.lock().unwrap_or_else(|e| e.into_inner())
 }
 
@@ -99,6 +71,16 @@ fn store_report(peer: PeerId, report: UpdateReport) {
 pub fn start(role: Role) {
     services::set_update_handler(move |peer, msg| match (role, msg) {
         (Role::Primary, UpdateMessage::Report(report)) => store_report(peer, report),
+        (Role::Primary, UpdateMessage::Follow) => FOLLOWERS.lock().unwrap_or_else(|e| e.into_inner()).push(peer),
+        (Role::Primary, UpdateMessage::Launch { version }) => {
+            log::info!("une pilotée demande la mise à jour de toutes les machines (version {version})");
+            if let Err(e) = launch_here(Some(version)) {
+                log::warn!("{e}");
+            }
+        }
+        (Role::Secondary, UpdateMessage::Overview(overview)) => {
+            *RECEIVED.lock().unwrap_or_else(|e| e.into_inner()) = Some((peer, *overview));
+        }
         (Role::Secondary, UpdateMessage::Prepare { order, version }) => prepare_here(order, version),
         (Role::Secondary, UpdateMessage::Install) => {
             log::info!("mise à jour lancée depuis la machine principale");
@@ -108,9 +90,11 @@ pub fn start(role: Role) {
         }
         (_, msg) => log::debug!("message de mise à jour ignoré : {msg:?}"),
     });
-    if role == Role::Secondary {
-        let _ = std::thread::Builder::new().name("baskul-update-report".into()).spawn(report_changes);
-    }
+    let send_changes = match role {
+        Role::Primary => share_overview,
+        Role::Secondary => report_changes,
+    };
+    let _ = std::thread::Builder::new().name("baskul-update-report".into()).spawn(send_changes);
 }
 
 // ---------------------------------------------------------------------------
@@ -137,6 +121,9 @@ fn report_changes() {
         // `answered` d'abord : l'état lu ensuite est celui d'après la préparation.
         let answered = ANSWERED.load(Ordering::Acquire);
         let report = UpdateReport { version: crate::VERSION.into(), answered, state: update::progress() };
+        if sent.as_ref().is_none_or(|(id, _)| *id != primary) {
+            link.send_input(primary, Message::Update(UpdateMessage::Follow));
+        }
         let current = Some((primary, report.clone()));
         if sent != current {
             link.send_input(primary, Message::Update(UpdateMessage::Report(report)));
@@ -145,65 +132,168 @@ fn report_changes() {
     }
 }
 
+/// Demande à la principale de tout mettre à jour, et attend qu'elle commence.
+fn ask_primary() -> Result<(), String> {
+    let unreachable = || i18n::t("update.primaryUnreachable");
+    let before = overview().ok_or_else(unreachable)?.run;
+    if before.is_running() {
+        return Err(i18n::t("update.alreadyRunning"));
+    }
+    let link = services::link().ok_or_else(unreachable)?;
+    let primary = link.primary().ok_or_else(unreachable)?;
+    let version = update::ready_version().unwrap_or_else(|| crate::VERSION.into());
+    link.send_input(primary, Message::Update(UpdateMessage::Launch { version }));
+    let asked = Instant::now();
+    while asked.elapsed() < LAUNCH_TIMEOUT {
+        std::thread::sleep(Duration::from_millis(100));
+        if overview().is_some_and(|o| o.run.launches != before.launches) {
+            return Ok(());
+        }
+    }
+    Err(unreachable())
+}
+
 // ---------------------------------------------------------------------------
-// Principale
+// Les deux
 // ---------------------------------------------------------------------------
 
-/// Pilotées connectées dont la version est plus ancienne que celle-ci.
-fn outdated() -> Vec<String> {
-    let peers = services::link().map(|l| l.peers()).unwrap_or_default();
-    peers
-        .into_iter()
-        .filter(|p| report_of(p.id).is_some_and(|r| is_newer(crate::VERSION, &r.version)))
-        .map(|p| p.name)
+/// `None` sur une pilotée déconnectée, ou dont la principale ne connaît pas ce
+/// message.
+fn overview() -> Option<UpdateOverview> {
+    let switcher = services::switcher()?;
+    let link = services::link()?;
+    match switcher.role {
+        Role::Primary => Some(overview_here(&link, switcher.name)),
+        Role::Secondary => {
+            let received = RECEIVED.lock().unwrap_or_else(|e| e.into_inner()).clone();
+            received.filter(|(id, _)| link.primary() == Some(*id)).map(|(_, overview)| overview)
+        }
+    }
+}
+
+/// Machines plus anciennes que la principale, ou que celle-ci (en version
+/// `here`) si elle est plus récente.
+fn outdated(overview: &UpdateOverview, here: &str) -> Vec<String> {
+    let primary = &overview.primary;
+    let newest = if is_newer(here, &primary.version) { here } else { &primary.version };
+    std::iter::once(primary)
+        .chain(&overview.secondaries)
+        .filter(|m| is_newer(newest, &m.version))
+        .map(|m| m.name.clone())
         .collect()
 }
 
 /// Une mise à jour de toutes les machines aurait un effet.
 pub fn is_available() -> bool {
-    let is_primary = services::switcher().is_some_and(|s| s.role == Role::Primary);
     let has_peers = services::link().is_some_and(|l| !l.peers().is_empty());
-    is_primary && has_peers && !is_running() && (update::ready_version().is_some() || !outdated().is_empty())
+    has_peers && overview().is_some_and(|o| has_effect(&o, update::ready_version().is_some(), crate::VERSION))
+}
+
+fn has_effect(overview: &UpdateOverview, is_ready_here: bool, here: &str) -> bool {
+    !overview.run.is_running() && (is_ready_here || overview.is_ready || !outdated(overview, here).is_empty())
 }
 
 pub fn is_running() -> bool {
-    matches!(run_state().phase, Phase::Preparing | Phase::Installing)
+    overview().is_some_and(|o| o.run.is_running())
 }
 
 /// État pour la fenêtre de réglages.
 pub fn info() -> Value {
-    let (available, outdated) = (is_available(), outdated());
-    let run = run_state();
+    let overview = overview();
+    let outdated = overview.as_ref().map_or(Vec::new(), |o| outdated(o, crate::VERSION));
+    let run = overview.map_or(UpdateRun::IDLE, |o| o.run);
     json!({
-        "available": available,
+        "available": is_available(),
         "outdated": outdated,
         "phase": run.phase,
         "version": run.version,
         "error": run.error,
-        "machines": run.machines,
+        "machines": run.machines.iter().map(machine_info).collect::<Vec<_>>(),
     })
 }
 
-/// Lance la mise à jour de toutes les machines connectées, celle-ci comprise.
-pub fn launch() -> Result<(), String> {
-    let link = services::link().ok_or_else(|| i18n::t("update.primaryOnly"))?;
-    if !services::switcher().is_some_and(|s| s.role == Role::Primary) {
-        return Err(i18n::t("update.primaryOnly"));
+fn machine_info(machine: &Machine) -> Value {
+    let name = &machine.name;
+    match &machine.step {
+        Step::Preparing { done, total } => json!({ "name": name, "step": "preparing", "done": done, "total": total }),
+        Step::Ready => json!({ "name": name, "step": "ready" }),
+        Step::Installing => json!({ "name": name, "step": "installing" }),
+        Step::Updated => json!({ "name": name, "step": "updated" }),
+        Step::Manual => json!({ "name": name, "step": "manual" }),
+        Step::Failed { message } => json!({ "name": name, "step": "failed", "message": message }),
     }
+}
+
+/// Lance la mise à jour de toutes les machines connectées, celle-ci comprise.
+/// Attend la réponse de la principale sur une pilotée : ne pas appeler depuis
+/// le thread de l'interface.
+pub fn launch() -> Result<(), String> {
+    match services::switcher().map(|s| s.role) {
+        Some(Role::Primary) => launch_here(None),
+        _ => ask_primary(),
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Principale
+// ---------------------------------------------------------------------------
+
+fn overview_here(link: &LinkHandle, name: String) -> UpdateOverview {
+    let secondaries = link
+        .peers()
+        .into_iter()
+        .filter_map(|p| report_of(p.id).map(|r| InstalledVersion { name: p.name, version: r.version }))
+        .collect();
+    let mut run = run_state().clone();
+    if run.phase == Phase::Finished && update::progress() == UpdateProgress::Installing {
+        run.phase = Phase::Installing;
+    }
+    UpdateOverview {
+        primary: InstalledVersion { name, version: crate::VERSION.into() },
+        secondaries,
+        is_ready: update::ready_version().is_some(),
+        run,
+    }
+}
+
+/// Envoie aux pilotées qui l'ont demandé chaque changement de l'`Overview`.
+fn share_overview() {
+    let mut sent: HashMap<PeerId, UpdateOverview> = HashMap::new();
+    loop {
+        std::thread::sleep(TICK);
+        let (Some(link), Some(overview)) = (services::link(), overview()) else { continue };
+        let followers = {
+            let mut followers = FOLLOWERS.lock().unwrap_or_else(|e| e.into_inner());
+            followers.retain(|id| link.is_connected(*id));
+            followers.clone()
+        };
+        sent.retain(|id, _| followers.contains(id));
+        for id in followers {
+            if sent.get(&id) != Some(&overview) {
+                link.send_input(id, Message::Update(UpdateMessage::Overview(Box::new(overview.clone()))));
+                sent.insert(id, overview.clone());
+            }
+        }
+    }
+}
+
+/// `requested` : version demandée par la pilotée qui lance la mise à jour.
+fn launch_here(requested: Option<String>) -> Result<(), String> {
+    let link = services::link().ok_or_else(|| i18n::t("update.primaryUnreachable"))?;
     {
         let mut run = run_state();
-        if matches!(run.phase, Phase::Preparing | Phase::Installing) {
+        if run.is_running() {
             return Err(i18n::t("update.alreadyRunning"));
         }
         let waiting = Step::Preparing { done: 0, total: 0 };
         let machines = link.peers().into_iter().map(|p| Machine { name: p.name, step: waiting.clone() }).collect();
-        *run = Run { phase: Phase::Preparing, version: None, error: None, machines };
+        *run = UpdateRun { launches: run.launches + 1, phase: Phase::Preparing, machines, ..UpdateRun::IDLE };
     }
     std::thread::Builder::new()
         .name("baskul-update-all".into())
         .spawn(move || {
             log::info!("mise à jour de toutes les machines");
-            if let Err(e) = update_all(&link) {
+            if let Err(e) = update_all(&link, requested.as_deref()) {
                 log::warn!("mise à jour de toutes les machines arrêtée : {e}");
                 let mut run = run_state();
                 run.phase = Phase::Failed;
@@ -217,9 +307,12 @@ pub fn launch() -> Result<(), String> {
         })
 }
 
-fn update_all(link: &LinkHandle) -> Result<(), String> {
-    update::prepare_latest();
-    let version = target_version(update::progress())?;
+fn update_all(link: &LinkHandle, requested: Option<&str>) -> Result<(), String> {
+    match requested {
+        Some(version) if is_newer(version, crate::VERSION) => update::prepare_requested(version),
+        _ => update::prepare_latest(),
+    }
+    let version = target_version(update::progress(), requested)?;
     run_state().version = Some(version.clone());
     prepare_peers(link, &version)?;
     run_state().phase = Phase::Installing;
@@ -232,15 +325,23 @@ fn update_all(link: &LinkHandle) -> Result<(), String> {
     Ok(())
 }
 
-/// Version à installer partout, une fois cette machine préparée.
-fn target_version(here: UpdateProgress) -> Result<String, String> {
-    match here {
-        UpdateProgress::Ready { version } => Ok(version),
-        UpdateProgress::Idle => Ok(crate::VERSION.into()),
-        UpdateProgress::Failed { reason } => Err(reason),
-        UpdateProgress::Manual => Err(i18n::t("update.manualHere")),
-        UpdateProgress::Downloading { .. } | UpdateProgress::Installing => Err(i18n::t("update.alreadyRunning")),
+/// Version à installer partout, une fois cette machine préparée. Jamais plus
+/// ancienne que `requested` : la pilotée qui la demande l'installerait quand
+/// même, et ne pourrait peut-être plus se connecter.
+fn target_version(here: UpdateProgress, requested: Option<&str>) -> Result<String, String> {
+    let version = match here {
+        UpdateProgress::Ready { version } => version,
+        UpdateProgress::Idle => crate::VERSION.into(),
+        UpdateProgress::Failed { reason } => return Err(reason),
+        UpdateProgress::Manual => return Err(i18n::t("update.manualPrimary")),
+        UpdateProgress::Downloading { .. } | UpdateProgress::Installing => {
+            return Err(i18n::t("update.alreadyRunning"));
+        }
+    };
+    if requested.is_some_and(|r| is_newer(r, &version)) {
+        return Err(i18n::t("update.versionNotFound"));
     }
+    Ok(version)
 }
 
 /// Connexion d'une pilotée pendant la préparation.
@@ -467,15 +568,60 @@ mod tests {
 
     #[test]
     fn target_is_the_ready_version_or_the_current_one() {
-        assert_eq!(target_version(ready(TARGET)).as_deref(), Ok(TARGET));
-        assert_eq!(target_version(UpdateProgress::Idle).as_deref(), Ok(crate::VERSION));
-        assert_eq!(target_version(failed("réseau")), Err("réseau".into()));
-        assert!(target_version(UpdateProgress::Manual).is_err());
+        let target = |here| target_version(here, None);
+        assert_eq!(target(ready(TARGET)).as_deref(), Ok(TARGET));
+        assert_eq!(target(UpdateProgress::Idle).as_deref(), Ok(crate::VERSION));
+        assert_eq!(target(failed("réseau")), Err("réseau".into()));
+        assert!(target(UpdateProgress::Manual).is_err());
+    }
+
+    #[test]
+    fn target_reaches_the_version_a_secondary_asks_for() {
+        let target = |requested| target_version(ready("0.14.0-beta.1"), Some(requested));
+        assert_eq!(target("0.14.0-beta.1").as_deref(), Ok("0.14.0-beta.1"));
+        assert_eq!(target("0.13.1").as_deref(), Ok("0.14.0-beta.1"));
+        assert!(target("0.14.0").is_err());
+        assert!(target_version(UpdateProgress::Idle, Some("999.0.0")).is_err());
+    }
+
+    fn installed_version(name: &str, version: &str) -> InstalledVersion {
+        InstalledVersion { name: name.into(), version: version.into() }
+    }
+
+    fn seen(primary: &str, atelier: &str, salon: &str) -> UpdateOverview {
+        UpdateOverview {
+            primary: installed_version("Bureau", primary),
+            secondaries: vec![installed_version("Atelier", atelier), installed_version("Salon", salon)],
+            is_ready: false,
+            run: UpdateRun::IDLE,
+        }
+    }
+
+    #[test]
+    fn outdated_machines_are_older_than_the_primary_or_this_one() {
+        assert!(outdated(&seen("0.14.0", "0.14.0", "0.14.0"), "0.14.0").is_empty());
+        assert_eq!(outdated(&seen("0.14.0", "0.13.1", "0.14.0"), "0.14.0"), ["Atelier"]);
+        // Vu d'Atelier, elle-même en retard.
+        assert_eq!(outdated(&seen("0.14.0", "0.13.1", "0.14.0"), "0.13.1"), ["Atelier"]);
+        // Vu d'Atelier, en avance sur les autres.
+        assert_eq!(outdated(&seen("0.13.1", "0.14.0", "0.13.1"), "0.14.0"), ["Bureau", "Salon"]);
+    }
+
+    #[test]
+    fn a_secondary_offers_the_update_until_it_is_running() {
+        let mut overview = seen("0.13.1", "0.13.1", "0.13.1");
+        assert!(!has_effect(&overview, false, "0.13.1"));
+        assert!(has_effect(&overview, true, "0.13.1"));
+        overview.is_ready = true;
+        assert!(has_effect(&overview, false, "0.13.1"));
+        overview.run.phase = Phase::Preparing;
+        assert!(!has_effect(&overview, true, "0.13.1"));
     }
 
     #[test]
     fn machines_are_flat_in_json() {
         let m = machine("Atelier", Step::Preparing { done: 1, total: 4 });
-        assert_eq!(json!(m), json!({ "name": "Atelier", "step": "preparing", "done": 1, "total": 4 }));
+        assert_eq!(machine_info(&m), json!({ "name": "Atelier", "step": "preparing", "done": 1, "total": 4 }));
+        assert_eq!(json!(Phase::Preparing), json!("preparing"));
     }
 }

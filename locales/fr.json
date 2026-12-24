@@ -55,8 +55,8 @@
       "versionNotFound": "nouvelle version introuvable",
       "disconnected": "connexion perdue",
       "timeout": "pas de réponse à temps",
-      "manualHere": "cette machine doit être mise à jour à la main",
-      "primaryOnly": "à lancer depuis la machine principale",
+      "manualPrimary": "la machine principale doit être mise à jour à la main",
+      "primaryUnreachable": "pas de réponse de la machine principale",
       "alreadyRunning": "une mise à jour est déjà en cours",
       "stopped": "échec sur {names} : la mise à jour a été arrêtée"
     }
@@ -535,10 +535,10 @@
         "onlyHere": "Cette machine seulement",
         "readyText": "Les machines connectées peuvent être mises à jour en même temps que celle-ci, sans aller sur chacune.",
         "outdatedTitle": "Des machines ne sont pas à jour",
-        "outdatedText": "Version plus ancienne que celle-ci : {names}.",
+        "outdatedText": "Version plus ancienne : {names}.",
         "runningTitle": "Mise à jour de toutes les machines",
         "preparingText": "Chaque machine télécharge la nouvelle version. Rien n'est encore installé.",
-        "installingText": "Les machines installent la nouvelle version et redémarrent, celle-ci en dernier.",
+        "installingText": "Les machines installent la nouvelle version et redémarrent, la principale en dernier.",
         "failedTitle": "Mise à jour impossible",
         "waiting": "Préparation…",
         "downloading": "Téléchargement : {percent} %",

@@ -55,8 +55,8 @@
       "versionNotFound": "new version not found",
       "disconnected": "connection lost",
       "timeout": "no answer in time",
-      "manualHere": "this computer must be updated by hand",
-      "primaryOnly": "start it from the main computer",
+      "manualPrimary": "the main computer must be updated by hand",
+      "primaryUnreachable": "no answer from the main computer",
       "alreadyRunning": "an update is already in progress",
       "stopped": "failed on {names}: the update was stopped"
     }
@@ -535,10 +535,10 @@
         "onlyHere": "This computer only",
         "readyText": "The connected computers can be updated together with this one, without going to each of them.",
         "outdatedTitle": "Some computers are out of date",
-        "outdatedText": "Older version than this one: {names}.",
+        "outdatedText": "Older version: {names}.",
         "runningTitle": "Updating all computers",
         "preparingText": "Each computer is downloading the new version. Nothing is installed yet.",
-        "installingText": "The computers install the new version and restart, this one last.",
+        "installingText": "The computers install the new version and restart, the main one last.",
         "failedTitle": "Update failed",
         "waiting": "Preparing…",
         "downloading": "Downloading: {percent}%",

@@ -218,9 +218,11 @@ function installSteps(machines: MachineUpdate[], elapsed: number): MachineUpdate
 }
 
 function updateAllInfo(state: MockState): UpdateAllInfo {
-  const names = connectionOf(state).connected.map(peer => peer.name);
-  const isPrimary = state.config.role === "primary" && names.length > 0;
-  const outdated = isPrimary && param("update") === "outdated" ? names.slice(0, 1) : [];
+  const isPrimary = state.config.role === "primary";
+  const peers = connectionOf(state).connected.map(peer => peer.name);
+  const hasPeers = peers.length > 0;
+  const names = isPrimary ? peers : [state.config.name || HOSTNAME, "Salon"];
+  const outdated = hasPeers && param("update") === "outdated" ? names.slice(0, 1) : [];
   const elapsed = Date.now() - (state.updateAllStartedAt ?? Date.now());
   const machines = state.updateAllStartedAt
     ? installSteps(
@@ -235,7 +237,7 @@ function updateAllInfo(state: MockState): UpdateAllInfo {
   }
   return {
     available:
-      isPrimary &&
+      hasPeers &&
       (phase === "idle" || !!failed) &&
       (outdated.length > 0 || updateInfo().state === "ready"),
     outdated,
