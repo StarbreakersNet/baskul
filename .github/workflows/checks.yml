@@ -81,9 +81,9 @@ jobs:
         run: yarn oxlint src -D correctness --import-plugin -D import/first
       - name: Lint (ESLint)
         run: yarn eslint .
-      - name: Noms de fichiers
+      - name: File names
         run: yarn lint:names
       - name: Types
         run: yarn type-check
-      - name: Tests (utils, traductions)
+      - name: Tests (utils, translations)
         run: yarn test

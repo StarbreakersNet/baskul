@@ -51,6 +51,7 @@ Lire d'abord le fichier de [`docs/conventions/`](docs/conventions/README.md) qui
 ## Langue, textes et commentaires
 
 - Identifiants en anglais. Commentaires et journaux en français, avec des guillemets droits : `"Retirer"`, pas `« Retirer »`. **`lint`** (front)
+- **Workflows GitHub** : ce que GitHub affiche (champs de "Run workflow", noms des étapes, avertissements) est en anglais, comme dans les autres projets. Leurs commentaires restent en français.
 - **Textes affichés** : jamais en dur dans le code. Ils sont dans `locales/fr.json` et `locales/en.json` (section `app` pour la fenêtre, `daemon` pour les menus et l'état), avec des guillemets droits eux aussi.
 - **Par défaut, pas de commentaire.** Un commentaire n'existe que si, sans lui, quelqu'un qui lit ou modifie le code mergé se tromperait : une contrainte qui ne se voit pas dans le code, un comportement surprenant de Windows, de macOS, de Naive UI ou de Tauri, un choix de sécurité. Par exemple, dans `hRadioButton.vue` : `NRadioGroup` reconnaît ses boutons à leur nom de composant.
 - **Le test : servira-t-il dans six mois à quelqu'un qui découvre le fichier ?** Un commentaire qui n'a servi que pendant le développement ou le débogage est retiré avant la PR.

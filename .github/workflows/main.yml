@@ -34,7 +34,7 @@ jobs:
     if: needs.arrived.outputs.action == 'publish' && needs.arrived.outputs.build_run == ''
     uses: ./.github/workflows/build.yml
     with:
-      platforms: tous
+      platforms: all
       universal: true
       release_profile: true
       native_tests: true
