@@ -1,0 +1,58 @@
+name: main
+# "Release" au merge d'une PR de version, sinon le titre du merge. À garder tel quel :
+# merged.yml s'en sert pour retrouver le dernier commit vraiment vérifié.
+run-name: "${{ contains(join(github.event.commits.*.message, ' '), 'chore(release): version ') && 'Release' || '' }}"
+
+# À chaque push sur main, donc à chaque PR mergée. Une PR de version publie sa
+# version, avec les fichiers que release.yml a compilés avant de l'ouvrir ; tout
+# autre merge lance les vérifications.
+#
+# Pas de groupe "concurrency" ici : le merge suivant pourrait annuler une publication.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  arrived:
+    uses: StarbreakersNet/release-workflows/.github/workflows/merged.yml@v1.0.2
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+
+  checks:
+    needs: arrived
+    if: needs.arrived.outputs.action != 'publish'
+    uses: ./.github/workflows/checks.yml
+
+  # Seulement si la PR de version a changé depuis sa compilation, notes mises à part, ou si ses fichiers ont expiré
+  build:
+    needs: arrived
+    if: needs.arrived.outputs.action == 'publish' && needs.arrived.outputs.build_run == ''
+    uses: ./.github/workflows/build.yml
+    with:
+      platforms: tous
+      universal: true
+      release_profile: true
+      native_tests: true
+      ref: ${{ needs.arrived.outputs.commit }}
+    # Certificat de signature macOS
+    secrets: inherit
+
+  publish:
+    needs: [arrived, build]
+    if: >-
+      ${{ !cancelled() && needs.arrived.outputs.action == 'publish'
+      && (needs.arrived.outputs.build_run != '' || needs.build.result == 'success') }}
+    uses: StarbreakersNet/release-workflows/.github/workflows/publish.yml@v1.0.2
+    with:
+      version: ${{ needs.arrived.outputs.version }}
+      commit: ${{ needs.arrived.outputs.commit }}
+      build_run: ${{ needs.arrived.outputs.build_run }}
+      build_name: ${{ needs.arrived.outputs.build_name }}
+    permissions:
+      actions: read
+      contents: write

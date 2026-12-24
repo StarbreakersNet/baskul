@@ -1,19 +1,18 @@
 name: checks
 
 # Format, lint, tests et types, pour le Rust et le front (docs/conventions/),
-# et messages des commits d'une PR (docs/conventions/commits.md).
-# À chaque PR et sur main ; build et release les reprennent.
+# changelogs dans les deux langues, et messages des commits d'une PR
+# (docs/conventions/commits.md).
+# À chaque PR ; main.yml les reprend après un merge, release.yml avant de compiler.
 on:
   pull_request:
-  push:
-    branches: [main]
   workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-checks-${{ github.ref }}
+  group: checks-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -35,6 +34,13 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha }}
           TITLE: ${{ github.event.pull_request.title }}
         run: node scripts/check-commits.mjs "$BASE" "$HEAD" "$TITLE"
+
+  changelog:
+    name: Changelogs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: StarbreakersNet/release-workflows/check-changelog@v1.0.2
 
   rust:
     name: Rust
