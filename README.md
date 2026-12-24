@@ -32,7 +32,7 @@ Une fois installé, Baskul se met à jour tout seul (voir [Mises à jour](#5-mis
 
 ### Publier une version (GitHub Actions)
 
-Personne n'écrit de numéro de version. Onglet **Actions** → **release** → **Run workflow**, puis choisissez la branche, le canal et le type des changements :
+Personne n'écrit de numéro de version. Onglet **Actions** → **release** → **Run workflow**, puis choisissez la branche, le canal (**Channel**) et le type des changements (**Version bump**) :
 
 | Canal | Branche | Numéro | Ce qui se passe |
 |---|---|---|---|
@@ -52,7 +52,7 @@ Pour compiler sans publier (**build de test**) : onglet **Actions** → **build*
 
 | Option | Par défaut | Effet |
 |---|---|---|
-| Systems to build | `all` | Un seul système va plus vite : `windows`, `macos` ou `linux` |
+| Systems | `all` | Un seul système va plus vite : `windows`, `macos` ou `linux` |
 | Universal macOS app | non | Apple Silicon seulement ; universel (Intel en plus) prend deux fois plus de temps |
 | Full optimizations | non | Sans LTO, le programme se compile plusieurs fois plus vite, pour à peine moins de performances |
 
