@@ -17,7 +17,10 @@
     "pause": "Mettre en pause"
   },
   "hero": {
-    "title": ["Deux claviers, deux souris ?", "Tirez un trait dessus."],
+    "title": [
+      "Deux claviers, deux souris ?",
+      "Tirez un trait dessus."
+    ],
     "text": "Baskul partage un seul clavier, une seule souris et votre presse-papiers entre vos ordinateurs. Descendez, on démêle tout ça.",
     "download": "Télécharger",
     "code": "Voir le code"
@@ -63,7 +66,12 @@
     "title": "Placez-les comme sur votre bureau",
     "text": "Faites glisser les écrans pour reproduire la place des vôtres. Deux voisins : le curseur passe par le bord. Trop loin ? Un raccourci clavier, et il y est.",
     "drawing": "Une grille où déplacer quatre écrans, avec la souris ou les flèches du clavier",
-    "screens": ["Bureau", "Atelier", "Portable", "Salon"],
+    "screens": [
+      "Bureau",
+      "Atelier",
+      "Portable",
+      "Salon"
+    ],
     "shortcut": "Raccourci",
     "hint": "Cliquez sur un écran pour y passer, tirez-le pour le déplacer."
   },
@@ -71,12 +79,21 @@
     "title": "Copié ici, collé là",
     "text": "Du texte, une image dans son format d'origine, un dossier entier. Un mot de passe copié depuis un gestionnaire, lui, reste où il est.",
     "drawing": "Ce que vous copiez passe d'un ordinateur à l'autre",
-    "goods": ["Texte", "Image", "Dossier", "Mot de passe"]
+    "goods": [
+      "Texte",
+      "Image",
+      "Dossier",
+      "Mot de passe"
+    ]
   },
   "cipher": {
     "title": "En chemin, illisible",
     "text": "Tout ce qui passe d'un ordinateur à l'autre est chiffré. Quelqu'un qui écouterait votre réseau n'y verrait qu'un gribouillis. À l'arrivée, votre message est intact.",
-    "stages": ["Ce que vous écrivez", "Ce qui circule", "Ce qui arrive"],
+    "stages": [
+      "Ce que vous écrivez",
+      "Ce qui circule",
+      "Ce qui arrive"
+    ],
     "drawing": "Votre message s'emmêle en chemin, puis redevient lisible",
     "label": "Écrivez le vôtre",
     "message": "le café est prêt"
@@ -123,7 +140,7 @@
   "story": {
     "title": "Pourquoi Baskul",
     "paragraphs": [
-      "Mon Mac est mon ordinateur principal. À côté, il y a un PC, pour jouer et pour la puissance. Au début, le clavier et la souris étaient branchés sur le Mac, qui les prêtait au PC. Mais des jeux refusent les périphériques virtuels, par peur de la triche. J'ai donc tout inversé : ils sont branchés sur le PC, et c'est lui qui pilote le Mac. À une condition, ne pas sentir de différence.",
+      "Mon Mac est mon ordinateur principal. À côté, il y a un PC, pour jouer et pour la puissance. Je voulais un seul clavier et une seule souris pour les deux, et passer de l'un à l'autre sans sentir de différence.",
       "Les logiciels que j'ai essayés étaient tous très bien, mais chacun s'arrêtait aux trois quarts de mon besoin. Beaucoup viennent de la même source, avec le même problème de base : ils envoient le caractère, et non la touche.",
       "Entre-temps, il y a eu {deskhop}, une carte qui fait basculer un clavier et une souris entre deux ordinateurs. Un très bon projet, auquel j'ai un tout petit peu participé. Il m'a fallu comprendre le HID, la langue que parlent les claviers USB. Et si un logiciel revenait à cette base ?",
       "Un jour, ras-le-bol : j'ai fait Baskul, en partant de zéro. D'abord pour moi, et en open source, parce que j'aime ça et que quelqu'un d'autre a peut-être le même besoin. Dès que la souris et le clavier ont marché, les anciens, c'était ciao. Tout n'était pas parfait, mais je m'en sers tous les jours : ce qui coince, je le vois vite, et je le corrige."
@@ -146,7 +163,10 @@
       "systems": [
         {
           "title": "Sur Windows",
-          "steps": ["Cliquez sur Informations complémentaires", "Puis sur Exécuter quand même"]
+          "steps": [
+            "Cliquez sur Informations complémentaires",
+            "Puis sur Exécuter quand même"
+          ]
         },
         {
           "title": "Sur macOS",

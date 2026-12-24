@@ -17,7 +17,10 @@
     "pause": "Pause"
   },
   "hero": {
-    "title": ["Two keyboards, two mice?", "Draw a line under that."],
+    "title": [
+      "Two keyboards, two mice?",
+      "Draw a line under that."
+    ],
     "text": "Baskul shares a single keyboard, a single mouse and your clipboard between your computers. Scroll down, we'll untangle it all.",
     "download": "Download",
     "code": "See the code"
@@ -63,7 +66,12 @@
     "title": "Arrange them like on your desk",
     "text": "Drag the screens to match where yours are. Next to each other: the cursor goes through the edge. Too far apart? One keyboard shortcut, and it's there.",
     "drawing": "A grid where four screens can be moved, with the mouse or the arrow keys",
-    "screens": ["Office", "Studio", "Laptop", "Lounge"],
+    "screens": [
+      "Office",
+      "Studio",
+      "Laptop",
+      "Lounge"
+    ],
     "shortcut": "Shortcut",
     "hint": "Click a screen to go there, drag it to move it."
   },
@@ -71,12 +79,21 @@
     "title": "Copied here, pasted there",
     "text": "Text, an image in its original format, a whole folder. A password copied from a password manager stays where it is.",
     "drawing": "What you copy goes from one computer to the other",
-    "goods": ["Text", "Image", "Folder", "Password"]
+    "goods": [
+      "Text",
+      "Image",
+      "Folder",
+      "Password"
+    ]
   },
   "cipher": {
     "title": "Unreadable along the way",
     "text": "Everything that goes from one computer to the other is encrypted. Someone listening to your network would only see a scribble. On arrival, your message is intact.",
-    "stages": ["What you type", "What travels", "What arrives"],
+    "stages": [
+      "What you type",
+      "What travels",
+      "What arrives"
+    ],
     "drawing": "Your message gets tangled along the way, then becomes readable again",
     "label": "Write your own",
     "message": "coffee is ready"
@@ -123,7 +140,7 @@
   "story": {
     "title": "Why Baskul",
     "paragraphs": [
-      "My Mac is my main computer. Next to it there is a PC, for games and for power. At first, the keyboard and mouse were plugged into the Mac, which lent them to the PC. But some games refuse virtual devices, for fear of cheating. So I turned it all around: they are plugged into the PC, and the PC controls the Mac. On one condition, that I can't feel a difference.",
+      "My Mac is my main computer. Next to it there is a PC, for games and for power. I wanted one keyboard and one mouse for both, and to go from one to the other without feeling a difference.",
       "The apps I tried were all very good, but each one stopped three quarters of the way to what I needed. Many come from the same source, with the same basic problem: they send the character, not the key.",
       "In the meantime, there was {deskhop}, a board that switches a keyboard and a mouse between two computers. A very good project, which I contributed to in a very small way. I had to understand HID, the language USB keyboards speak. What if an app went back to that?",
       "One day I had had enough: I made Baskul, starting from scratch. For myself first, and as open source, because I like it and because someone else may have the same need. As soon as the mouse and keyboard worked, it was goodbye to the old ones. Not everything was perfect, but I use it every day: whatever gets in the way, I notice quickly, and I fix it."
@@ -146,7 +163,10 @@
       "systems": [
         {
           "title": "On Windows",
-          "steps": ["Click More info", "Then Run anyway"]
+          "steps": [
+            "Click More info",
+            "Then Run anyway"
+          ]
         },
         {
           "title": "On macOS",
