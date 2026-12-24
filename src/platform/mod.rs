@@ -146,11 +146,14 @@ pub fn open_settings(path: &Path, welcome: bool) -> bool {
 }
 
 /// Menu de l'icône : met à jour toutes les machines ; la fenêtre montre où
-/// en est chacune.
+/// en est chacune. Dans un thread à part : la réponse de la principale peut
+/// tarder.
 pub fn update_all(path: &Path) {
-    if let Err(e) = crate::update_all::launch() {
-        log::warn!("{e}");
-    }
+    let _ = std::thread::Builder::new().name("baskul-update-launch".into()).spawn(|| {
+        if let Err(e) = crate::update_all::launch() {
+            log::warn!("{e}");
+        }
+    });
     open_settings(path, false);
 }
 

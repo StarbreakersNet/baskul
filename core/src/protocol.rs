@@ -121,8 +121,8 @@ impl MouseButton {
     }
 }
 
-/// Mise à jour de toutes les machines, menée par la principale. Chaque pilotée
-/// télécharge elle-même la version publiée : aucun programme ne passe par ici.
+/// Mise à jour de toutes les machines, menée par la principale, même quand une
+/// pilotée la lance. Chaque pilotée télécharge elle-même la version publiée : aucun programme ne passe par ici.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 pub enum UpdateMessage {
     /// Principale → pilotée : télécharge `version`, ou une plus récente. Le
@@ -132,6 +132,86 @@ pub enum UpdateMessage {
     Install,
     /// Pilotée → principale, à la connexion puis à chaque changement.
     Report(UpdateReport),
+
+    // Ignorés par une principale en 0.13.0 ou avant : sans `Overview`, la
+    // pilotée ne propose pas de tout mettre à jour.
+    /// Pilotée → principale, à la connexion : demande les `Overview`.
+    Follow,
+    /// Pilotée → principale : met toutes les machines à jour, vers `version`
+    /// ou une plus récente.
+    Launch { version: String },
+    /// Principale → pilotée, après `Follow` puis à chaque changement.
+    Overview(Box<UpdateOverview>),
+}
+
+/// Ce que la principale sait des versions et de la mise à jour en cours, pour
+/// la fenêtre d'une pilotée.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+pub struct UpdateOverview {
+    pub primary: InstalledVersion,
+    /// Pilotées connectées dont la version est connue.
+    pub secondaries: Vec<InstalledVersion>,
+    /// Une nouvelle version est prête sur la principale.
+    pub is_ready: bool,
+    pub run: UpdateRun,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+pub struct InstalledVersion {
+    pub name: String,
+    pub version: String,
+}
+
+/// Mise à jour de toutes les machines, en cours ou terminée.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+pub struct UpdateRun {
+    /// Nombre de lancements : une pilotée y reconnaît que le sien a été reçu.
+    pub launches: u64,
+    pub phase: UpdatePhase,
+    pub version: Option<String>,
+    pub error: Option<String>,
+    pub machines: Vec<MachineUpdate>,
+}
+
+impl UpdateRun {
+    pub const IDLE: UpdateRun =
+        UpdateRun { launches: 0, phase: UpdatePhase::Idle, version: None, error: None, machines: Vec::new() };
+
+    pub fn is_running(&self) -> bool {
+        matches!(self.phase, UpdatePhase::Preparing | UpdatePhase::Installing)
+    }
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum UpdatePhase {
+    Idle,
+    Preparing,
+    Installing,
+    Finished,
+    Failed,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+pub struct MachineUpdate {
+    pub name: String,
+    pub step: UpdateStep,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+pub enum UpdateStep {
+    Preparing {
+        done: u64,
+        total: u64,
+    },
+    Ready,
+    Installing,
+    Updated,
+    /// À mettre à jour sur place (Linux, ou version trop ancienne).
+    Manual,
+    Failed {
+        message: String,
+    },
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
@@ -484,6 +564,22 @@ mod tests {
                 answered: 7,
                 state: UpdateProgress::Ready { version: "0.10.0".into() },
             })),
+            Message::Update(UpdateMessage::Follow),
+            Message::Update(UpdateMessage::Launch { version: "0.14.0-beta.1".into() }),
+            Message::Update(UpdateMessage::Overview(Box::new(UpdateOverview {
+                primary: InstalledVersion { name: "Bureau".into(), version: "0.13.1".into() },
+                secondaries: vec![InstalledVersion { name: "Atelier".into(), version: "0.13.1".into() }],
+                is_ready: true,
+                run: UpdateRun {
+                    launches: 1,
+                    phase: UpdatePhase::Preparing,
+                    machines: vec![MachineUpdate {
+                        name: "Atelier".into(),
+                        step: UpdateStep::Preparing { done: 1, total: 4 },
+                    }],
+                    ..UpdateRun::IDLE
+                },
+            }))),
         ];
         for m in msgs {
             let b = m.encode();

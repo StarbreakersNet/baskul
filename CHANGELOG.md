@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/) and the v
 
 ## [Unreleased]
 
+### Added
+
+- "Update all" can also be started from a secondary, which shows the progress of every machine. The primary must already have this version
+
 ## [0.13.0] - 2026-12-24
 
 ### Added
