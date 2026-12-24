@@ -4,6 +4,8 @@ La traduction française de [`CHANGELOG.md`](CHANGELOG.md), ligne pour ligne.
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-12-24
+
 ### Nouveautés
 
 - « Tout mettre à jour » se lance aussi depuis une pilotée, qui montre où en est chaque machine. La principale doit déjà avoir cette version
