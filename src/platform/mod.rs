@@ -51,6 +51,8 @@ pub fn start(settings: Settings, config_path: PathBuf, args: Args) {
         #[cfg(windows)]
         self::windows::set_tray_backend(&settings);
         #[cfg(windows)]
+        self::windows::record_installed_version();
+        #[cfg(windows)]
         if settings.ui.notifications {
             self::windows::register_notification_source();
         }

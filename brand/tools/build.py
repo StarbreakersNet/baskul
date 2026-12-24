@@ -10,13 +10,15 @@ from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.pens.transformPen import TransformPen
 from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
-from marks import GRADIENT, MARK, MARK_SMALL, svg
+from marks import CURSOR, CURSOR_CENTER, DEEP, GRADIENT, LIGHT, MARK, MARK_SMALL, svg
 from PIL import Image
 
 FONT, ROOT = sys.argv[1], File(sys.argv[2])
 BRAND, APP = ROOT / "brand", ROOT / "app"
 ICONS = APP / "src-tauri/icons"
+INSTALLER = APP / "src-tauri/installer"
 INK_ON_DARK, INK_ON_LIGHT = "#ECEFFF", "#151A2D"
+PAGE_ON_DARK, PAGE_ON_LIGHT = "#0D1020", "#F4F6FB"
 SMALL_UP_TO = 48
 
 
@@ -111,4 +113,70 @@ ico = [16, 20, 24, 32, 40, 48, 64, 96, 128, 256]
 png("windows", 256).save(
     ICONS / "icon.ico", sizes=[(n, n) for n in ico], append_images=[png("windows", n) for n in ico]
 )
+
+
+def dots(width, height, color, opacity):
+    """Le fond quadrillé des scènes de l'app"""
+    return (
+        f'<pattern id="bk-dots" width="12" height="12" patternUnits="userSpaceOnUse">'
+        f'<circle cx="6" cy="6" r=".9" fill="{color}" fill-opacity="{opacity}"/></pattern>'
+    ), f'<rect width="{width}" height="{height}" fill="url(#bk-dots)"/>'
+
+
+def dmg_background():
+    """L'app est posée sur l'écran de gauche, le dossier Applications sur celui de droite : la glisser rejoue le logo.
+    Fond clair partout : le Finder écrit le nom des icônes en noir par-dessus."""
+    pattern, grid = dots(660, 400, DEEP, 0.16)
+    left, top, edge, right, bottom, r = 60, 52, 330, 600, 308, 24
+    defs = pattern + (
+        '<linearGradient id="bk-active" x1="0" y1="0" x2="1" y2="1">'
+        '<stop offset="0" stop-color="#E4E0FF"/><stop offset="1" stop-color="#C3BAFF"/></linearGradient>'
+        f'<linearGradient id="bk-frame" x1="{left}" y1="0" x2="{edge}" y2="0" gradientUnits="userSpaceOnUse">'
+        f'<stop offset="0" stop-color="{LIGHT}"/><stop offset="1" stop-color="#8674FF"/></linearGradient>'
+    )
+    scale = 2.4
+    x, y = edge - scale * CURSOR_CENTER, 180 - scale * CURSOR_CENTER
+    trail = "".join(
+        f'<circle cx="{edge - 32 - 14 * i}" cy="180" r="{3.6 - 0.6 * i:.1f}" fill="{DEEP}" fill-opacity="{0.6 - 0.18 * i:.2f}"/>'
+        for i in range(3)
+    )
+    return svg(
+        f'<rect width="660" height="400" fill="{PAGE_ON_LIGHT}"/>{grid}'
+        f'<path d="M{edge - 8} {top}H{left + r}a{r} {r} 0 0 0 -{r} {r}V{bottom - r}a{r} {r} 0 0 0 {r} {r}H{edge - 8}" '
+        'fill="#fff" fill-opacity=".7" stroke="url(#bk-frame)" stroke-width="4" stroke-linecap="round"/>'
+        f'<path d="M{edge} {top - 2}H{right - r}a{r} {r} 0 0 1 {r} {r}V{bottom + 2 - r}a{r} {r} 0 0 1 -{r} {r}H{edge}Z" '
+        'fill="url(#bk-active)"/>'
+        f'{trail}<path transform="translate({x:.1f} {y:.1f}) scale({scale})" d="{CURSOR}" fill="{DEEP}" '
+        'stroke="#fff" stroke-width="1.4" stroke-linejoin="round" paint-order="stroke"/>',
+        defs,
+        box="0 0 660 400",
+    )
+
+
+def setup_sidebar():
+    pattern, grid = dots(164, 314, LIGHT, 0.2)
+    glow = (
+        '<radialGradient id="bk-glow" cx="82" cy="157" r="150" gradientUnits="userSpaceOnUse">'
+        f'<stop offset="0" stop-color="{DEEP}" stop-opacity=".55"/><stop offset="1" stop-color="{DEEP}" stop-opacity="0"/>'
+        "</radialGradient>"
+    )
+    return svg(
+        f'<rect width="164" height="314" fill="{PAGE_ON_DARK}"/><rect width="164" height="314" fill="url(#bk-glow)"/>{grid}'
+        f'<g transform="translate(26 101) scale(1.75)">{mark(MARK)}</g>',
+        pattern + glow + GRADIENT,
+        box="0 0 164 314",
+    )
+
+
+def picture(name, source, width):
+    """Exportée au double de sa taille, pour les écrans à haute densité"""
+    write(BRAND / f"installer/{name}.svg", source)
+    data = cairosvg.svg2png(bytestring=source.encode(), output_width=2 * width)
+    return Image.open(io.BytesIO(data)).convert("RGB")
+
+
+INSTALLER.mkdir(exist_ok=True)
+# À 144 points par pouce, le Finder l'affiche à sa taille
+picture("dmg-background", dmg_background(), 660).save(INSTALLER / "dmg-background.png", dpi=(144, 144))
+picture("setup-sidebar", setup_sidebar(), 164).save(INSTALLER / "setup-sidebar.bmp")
 print("ok")
