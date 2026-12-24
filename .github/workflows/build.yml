@@ -131,11 +131,19 @@ jobs:
           restore-keys: yarn-windows-
       - if: inputs.native_tests
         run: cargo test -p baskul-core -p baskul-desktop
-      - run: ./scripts/build-windows.ps1
+      - run: ./scripts/build-windows.ps1 -Installer
+      # Pas pour une version publiée, dont la compilation doit rester courte
+      - name: Install and remove Baskul
+        if: github.event_name == 'workflow_dispatch' && !inputs.has_release_plan
+        shell: pwsh
+        timeout-minutes: 5
+        run: ./scripts/test-installer.ps1 -Setup dist/Baskul-Windows-Setup.exe -Exe dist/Baskul/baskul.exe
       - uses: actions/upload-artifact@v4
         with:
           name: Baskul-Windows
-          path: dist/Baskul-Windows.zip
+          path: |
+            dist/Baskul-Windows.zip
+            dist/Baskul-Windows-Setup.exe
           if-no-files-found: error
 
   macos:
@@ -198,10 +206,15 @@ jobs:
       - run: ./scripts/build-macos.sh
         env:
           UNIVERSAL: ${{ inputs.universal && '1' || '0' }}
+          INSTALLER: "1"
       - name: Signature
         run: codesign --display --requirements - dist/Baskul.app
+      - name: Disk image
+        run: ./scripts/test-dmg.sh
       - uses: actions/upload-artifact@v4
         with:
           name: Baskul-macOS
-          path: dist/Baskul-macOS.zip
+          path: |
+            dist/Baskul-macOS.zip
+            dist/Baskul-macOS.dmg
           if-no-files-found: error
