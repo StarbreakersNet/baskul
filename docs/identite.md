@@ -16,6 +16,7 @@ Un seul cadre pour deux écrans. L'écran de gauche, quitté, est en contour et 
 | `logo/baskul-logo-light-bg.svg`, `baskul-logo-dark-bg.svg`, `baskul-logo-mono.svg` | Marque et nom |
 | `logo/baskul-wordmark.svg` | Nom seul. Copié dans `app/src/assets/wordmark.svg` |
 | `app-icon.svg`, `windows-icon.svg` et leurs variantes `-small` | Icône de l'application : marque blanche sur violet |
+| `installer/` | Images de l'installateur Windows et de la fenêtre du dmg, où glisser l'app sur Applications rejoue le logo. Exportées dans `app/src-tauri/installer/` |
 
 - Dégradé de la marque : `#b3aeff` vers `#5b36e8` (`MARK_LIGHT` et `MARK_DEEP` dans `naiveTheme.ts`). Icône : `#8674ff` vers `#5532dc`.
 - Nom : "baskul" en minuscules, Space Grotesk SemiBold, converti en tracés : la police n'est pas livrée avec l'application.

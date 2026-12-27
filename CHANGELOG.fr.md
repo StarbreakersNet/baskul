@@ -4,6 +4,11 @@ La traduction française de [`CHANGELOG.md`](CHANGELOG.md), ligne pour ligne.
 
 ## [Unreleased]
 
+### Nouveautés
+
+- Un installateur pour Windows, `Baskul-Windows-Setup.exe` : Baskul va dans le bon dossier et dans le menu Démarrer, sans droits administrateur, et se retire depuis les applications installées, lancement au démarrage compris. Les réglages sont gardés, sauf demande contraire. Un Baskul déjà utilisé n'a rien à faire
+- Une image disque pour macOS, `Baskul-macOS.dmg` : glissez Baskul sur Applications
+
 ## [0.13.1] - 2026-12-24
 
 ### Nouveautés

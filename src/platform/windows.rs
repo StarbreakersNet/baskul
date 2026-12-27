@@ -1807,6 +1807,42 @@ fn autostart_command(args: &Args) -> Option<String> {
     Some(s)
 }
 
+/// Texte du registre de l'utilisateur ; `None` : valeur absente ou d'un autre type.
+fn read_registry_text(key: &str, value: &str) -> Option<String> {
+    let (k, v) = (wide(key), wide(value));
+    let mut buffer = [0u16; 1024];
+    let mut len = size_of_val(&buffer) as u32;
+    // SAFETY: chaînes terminées par un zéro, tampon de la taille indiquée.
+    let r = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            k.as_ptr(),
+            v.as_ptr(),
+            RRF_RT_REG_SZ,
+            null_mut(),
+            buffer.as_mut_ptr() as *mut c_void,
+            &mut len,
+        )
+    };
+    (r == ERROR_SUCCESS).then(|| from_wide(&buffer))
+}
+
+/// Écrit un texte dans le registre de l'utilisateur ; renvoie le code de Windows.
+fn write_registry_text(key: &str, value: &str, text: &str) -> u32 {
+    let (k, v, data) = (wide(key), wide(value), wide(text));
+    // SAFETY: chaînes terminées par un zéro, taille en octets correcte.
+    unsafe {
+        RegSetKeyValueW(
+            HKEY_CURRENT_USER,
+            k.as_ptr(),
+            v.as_ptr(),
+            REG_SZ,
+            data.as_ptr() as *const c_void,
+            (data.len() * 2) as u32,
+        )
+    }
+}
+
 fn autostart_enabled() -> bool {
     let k = wide(RUN_KEY);
     let v = wide(RUN_VALUE);
@@ -1829,24 +1865,13 @@ fn migrate_old_autostart(args: &Args) {
 }
 
 fn set_autostart(on: bool, args: &Args) {
-    let k = wide(RUN_KEY);
-    let v = wide(RUN_VALUE);
-    // SAFETY: chaînes terminées par un zéro, taille en octets correcte.
-    let r = unsafe {
-        if on {
-            let Some(cmd) = autostart_command(args) else { return };
-            let data = wide(&cmd);
-            RegSetKeyValueW(
-                HKEY_CURRENT_USER,
-                k.as_ptr(),
-                v.as_ptr(),
-                REG_SZ,
-                data.as_ptr() as *const c_void,
-                (data.len() * 2) as u32,
-            )
-        } else {
-            RegDeleteKeyValueW(HKEY_CURRENT_USER, k.as_ptr(), v.as_ptr())
-        }
+    let r = if on {
+        let Some(cmd) = autostart_command(args) else { return };
+        write_registry_text(RUN_KEY, RUN_VALUE, &cmd)
+    } else {
+        let (k, v) = (wide(RUN_KEY), wide(RUN_VALUE));
+        // SAFETY: chaînes terminées par un zéro.
+        unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, k.as_ptr(), v.as_ptr()) }
     };
     if r == ERROR_SUCCESS {
         log::info!("lancement au démarrage {}", if on { "activé" } else { "désactivé" });
@@ -1858,26 +1883,37 @@ fn set_autostart(on: bool, args: &Args) {
 /// Identifiant de l'app (tauri.conf.json), sous lequel l'app envoie ses notifications.
 const APP_ID: &str = "net.starbreakers.baskul";
 
-/// Baskul n'est pas installé (pas de raccourci dans le menu Démarrer) : sans
-/// cette clé, Windows ignore ses notifications au lieu de les afficher.
+/// Le Baskul du zip n'a pas de raccourci dans le menu Démarrer : sans cette clé,
+/// Windows ignore ses notifications au lieu de les afficher.
 pub fn register_notification_source() {
-    let k = wide(&format!(r"Software\Classes\AppUserModelId\{APP_ID}"));
-    let v = wide("DisplayName");
-    let data = wide("Baskul");
-    // SAFETY: chaînes terminées par un zéro, taille en octets correcte.
-    let r = unsafe {
-        RegSetKeyValueW(
-            HKEY_CURRENT_USER,
-            k.as_ptr(),
-            v.as_ptr(),
-            REG_SZ,
-            data.as_ptr() as *const c_void,
-            (data.len() * 2) as u32,
-        )
-    };
+    let r = write_registry_text(&format!(r"Software\Classes\AppUserModelId\{APP_ID}"), "DisplayName", "Baskul");
     if r != ERROR_SUCCESS {
         log::warn!("enregistrement des notifications impossible (code {r})");
     }
+}
+
+/// Écrit par l'installateur (installer/hooks.nsh), lu par la liste des applications de Windows.
+const UNINSTALL_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Baskul";
+
+/// Une mise à jour remplace le programme sans passer par l'installateur : la liste des
+/// applications de Windows garderait l'ancienne version.
+pub fn record_installed_version() {
+    if !is_installed_copy() || read_registry_text(UNINSTALL_KEY, "DisplayVersion").as_deref() == Some(crate::VERSION) {
+        return;
+    }
+    let r = write_registry_text(UNINSTALL_KEY, "DisplayVersion", crate::VERSION);
+    if r != ERROR_SUCCESS {
+        log::warn!("version non corrigée dans la liste des applications (code {r})");
+    }
+}
+
+/// Ce programme est celui que l'installateur a posé, et non une copie sortie du zip.
+fn is_installed_copy() -> bool {
+    let Some(folder) = read_registry_text(UNINSTALL_KEY, "InstallLocation") else { return false };
+    // L'installateur écrit le dossier entre guillemets.
+    let installed = Path::new(folder.trim_matches('"')).join("baskul.exe");
+    let Ok(current) = std::env::current_exe() else { return false };
+    std::fs::canonicalize(installed).is_ok_and(|exe| std::fs::canonicalize(current).is_ok_and(|other| exe == other))
 }
 
 /// Exécute un choix du menu de l'icône (thread de Baskul).
