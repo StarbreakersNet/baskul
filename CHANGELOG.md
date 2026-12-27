@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/) and the v
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-27
+
 ### Added
 
 - An installer for Windows, `Baskul-Windows-Setup.exe`: Baskul goes to the right folder and the Start menu, without administrator rights, and is removed from the installed apps, start with Windows included. Settings are kept unless you ask otherwise. A Baskul already in use has nothing to do
