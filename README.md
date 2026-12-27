@@ -23,12 +23,13 @@ Windows et macOS peuvent jouer l'un ou l'autre rôle. Linux est [expérimental](
 
 Les versions publiées sont dans la page [**Releases**](https://github.com/StarbreakersNet/baskul/releases) :
 
-- `Baskul-Windows.zip` : `baskul.exe` (réglages inclus) ;
-- `Baskul-macOS.zip` : `Baskul.app`, universelle (Apple Silicon et Intel), réglages inclus ;
-- `Baskul-Linux.tar.gz` : la [version Linux](#linux-expérimental) ;
-- `SHA256SUMS` : les empreintes des fichiers, vérifiées par la mise à jour intégrée.
+| Système | Première installation |
+|---|---|
+| Windows | `Baskul-Windows-Setup.exe` : l'installateur |
+| macOS | `Baskul-macOS.dmg` : `Baskul.app`, universelle (Apple Silicon et Intel) |
+| Linux | `Baskul-Linux.tar.gz` : la [version Linux](#linux-expérimental) |
 
-Une fois installé, Baskul se met à jour tout seul (voir [Mises à jour](#5-mises-à-jour)).
+Une fois installé, Baskul se met à jour tout seul (voir [Mises à jour](#5-mises-à-jour)), avec les autres fichiers de la page : `Baskul-Windows.zip`, `Baskul-macOS.zip` et `SHA256SUMS`, les empreintes. Un Baskul déjà en place n'a besoin ni de l'installateur ni de l'image disque.
 
 ### Publier une version (GitHub Actions)
 
@@ -46,7 +47,7 @@ Personne n'écrit de numéro de version. Onglet **Actions** → **release** → 
 - **Entre le lancement de `release` et la publication**, ne mergez aucune PR qui modifie `.github/workflows` : GitHub refuserait de créer la branche ou le tag de la version.
 - **Pour voir sans publier** : cochez **Dry run**, qui montre le numéro, les notes et ce qui a été mergé.
 
-La **Release** contient les trois archives et `SHA256SUMS`. La mise à jour intégrée suit le [canal choisi](#5-mises-à-jour) sur chaque machine. Pousser un tag ne publie rien.
+La **Release** contient les trois archives, les deux fichiers de [première installation](#installateur-windows-et-image-disque-macos) et `SHA256SUMS`. La mise à jour intégrée suit le [canal choisi](#5-mises-à-jour) sur chaque machine. Pousser un tag ne publie rien.
 
 Le calcul du numéro, les notes, la PR de version et la publication viennent de [`release-workflows`](https://github.com/StarbreakersNet/release-workflows), partagé entre les projets : son guide dit aussi [quoi faire en cas d'échec](https://github.com/StarbreakersNet/release-workflows#when-something-goes-wrong). Baskul garde ses vérifications (`checks.yml`), sa compilation et sa signature (`build.yml`), et la liste des fichiers publiés (`.github/release.json`).
 
@@ -59,6 +60,14 @@ Pour compiler sans publier (**build de test**) : onglet **Actions** → **build*
 | Full optimizations | non | Sans LTO, le programme se compile plusieurs fois plus vite, pour à peine moins de performances |
 
 Les vérifications (workflow **checks** : format, lint, changelogs, tests, types) tournent à chaque PR, après chaque merge et avant la compilation d'une version, mais pas avec un build de test. Le workflow **release** réutilise **build** avec les réglages d'une version publiée (trois systèmes, macOS universel, optimisations complètes, tests sur chaque système). Les compilations gardent un cache (Rust, Yarn, paquets Linux) d'une exécution à l'autre.
+
+#### Installateur Windows et image disque macOS
+
+`build` les fait avec `tauri bundle`, depuis le programme qu'il vient de compiler : ils contiennent le même que les zips. Les versions installées se mettent à jour depuis les zips, dont les noms ne doivent pas changer.
+
+- **Windows** : l'installateur NSIS de Tauri, pour l'utilisateur courant, dans `%LOCALAPPDATA%\Programs\Baskul`. Ce que Tauri ne sait pas de Baskul est dans `app/src-tauri/installer/hooks.nsh` : fermer un Baskul lancé d'un autre dossier, garder le lancement au démarrage d'une installation à l'autre, retirer les fichiers temporaires et la source des notifications. `scripts/test-installer.ps1` l'installe, le lance, le désinstalle et le réinstalle, dans les builds lancés à la main.
+- **macOS** : une image dont la fenêtre montre l'app et le dossier Applications. L'app y est signée comme celle du zip, l'image ne l'est pas. `scripts/test-dmg.sh` compare les deux apps à chaque build.
+- **Images** : `brand/installer/`, voir [`docs/identite.md`](docs/identite.md).
 
 #### Certificat de signature macOS
 
@@ -84,13 +93,13 @@ Il faut [Rust](https://rustup.rs) et [Node.js](https://nodejs.org) 22 (pour la f
 xcode-select --install                                           # outils de compilation Apple
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh  # Rust (choix par défaut)
 source ~/.cargo/env
-./scripts/build-macos.sh      # produit dist/Baskul.app
+./scripts/build-macos.sh      # produit dist/Baskul.app ; avec INSTALLER=1, aussi l'image disque
 ```
 
 **Windows** : rustup propose d'installer les *Visual Studio Build Tools* ; acceptez. Ensuite :
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\build-windows.ps1   # produit dist\Baskul\
+powershell -ExecutionPolicy Bypass -File scripts\build-windows.ps1   # produit dist\Baskul\ ; avec -Installer, aussi l'installateur
 ```
 
 **Linux** : voir [Linux](#linux-expérimental).
@@ -105,7 +114,7 @@ Quittez tout autre logiciel de partage de souris (CursorHop, Deskflow…) avant 
 
 **macOS**
 
-1. Décompressez `Baskul-macOS.zip` et glissez **Baskul.app** dans **Applications**.
+1. Ouvrez `Baskul-macOS.dmg` et glissez **Baskul** sur le dossier **Applications**. Éjectez le disque **Baskul**, puis ouvrez Baskul depuis Applications : lancé depuis la fenêtre du disque ou le dossier Téléchargements, il ne pourrait pas se mettre à jour.
 2. Au premier lancement, macOS bloque l'app car elle n'est pas signée par un développeur identifié.
    - Faites un clic droit sur l'app, puis **Ouvrir**.
    - Sur macOS 15 et suivants, allez dans *Réglages Système → Confidentialité et sécurité*, puis cliquez sur **Ouvrir quand même** en bas de la page.
@@ -114,8 +123,10 @@ Quittez tout autre logiciel de partage de souris (CursorHop, Deskflow…) avant 
 
 **Windows**
 
-1. Décompressez `Baskul-Windows.zip` dans un dossier définitif, par exemple `%LOCALAPPDATA%\Programs\Baskul`. Si SmartScreen s'affiche, cliquez sur **Informations complémentaires**, puis **Exécuter quand même**.
-2. Lancez `baskul.exe`. Sur une machine principale, le pare-feu de Windows demande d'autoriser Baskul : acceptez pour les **réseaux privés**.
+1. Ouvrez `Baskul-Windows-Setup.exe` et suivez les étapes. Baskul s'installe pour vous seul, sans droits administrateur, dans `%LOCALAPPDATA%\Programs\Baskul`, avec un raccourci dans le menu Démarrer.
+   - Si SmartScreen s'affiche, cliquez sur **Informations complémentaires**, puis **Exécuter quand même**.
+   - **Smart App Control** (Contrôle intelligent des applications), s'il est actif, peut bloquer Baskul sans proposer de continuer : Baskul n'est pas signé par un éditeur que Windows reconnaît, et Windows ne prévoit pas d'exception pour une seule app.
+2. Sur la dernière page, laissez **Lancer Baskul** coché. Sur une machine principale, le pare-feu de Windows demande d'autoriser Baskul : acceptez pour les **réseaux privés**.
 
 Au premier lancement, Baskul crée sa configuration et ouvre ses **réglages**.
 
@@ -130,6 +141,14 @@ Au premier lancement, Baskul crée sa configuration et ouvre ses **réglages**.
 L'icône de Baskul (barre des menus ou zone de notification) devient **verte** une fois connectée. Appuyez sur **Maj + F12**, ou amenez la souris au bord de l'écran du côté d'une pilotée : le curseur y passe. 🎉
 
 Facultatif : dans le menu de l'icône, cochez **Lancer au démarrage de Windows** ou **Ouvrir à l'ouverture de session** (macOS).
+
+### Désinstaller Baskul
+
+- **Windows** : *Paramètres → Applications → Applications installées → Baskul → Désinstaller*. Le lancement au démarrage, les raccourcis et les fichiers temporaires partent aussi. Vos réglages restent pour une prochaine installation, sauf si vous cochez **Supprimer les données de l'application**. L'autorisation donnée au pare-feu reste dans sa liste, sans effet.
+- **Windows, sans l'installateur** (`baskul.exe` sorti du zip) : décochez **Lancer au démarrage de Windows** dans le menu de l'icône, quittez Baskul, puis supprimez son dossier et, pour effacer aussi les réglages, `%APPDATA%\Baskul`.
+- **macOS** : décochez **Ouvrir à l'ouverture de session** dans le menu de l'icône, quittez Baskul, puis mettez **Baskul.app** à la corbeille. Les réglages sont dans `~/Library/Application Support/Baskul`.
+
+Pour passer d'un `baskul.exe` sorti du zip à la version installée, lancez l'installateur : il ferme Baskul, garde les réglages et le lancement au démarrage. Sur une pilotée, faites-le avec sa propre souris : le clavier et la souris de la principale la quittent dès que Baskul se ferme. Vous pouvez ensuite supprimer l'ancien `baskul.exe` ; le pare-feu peut reposer sa question.
 
 ### Depuis la version 0.6
 
