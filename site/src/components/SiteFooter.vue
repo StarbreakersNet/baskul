@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import BrandLogo from "@/components/BrandLogo.vue";
+import LanguageLink from "@/components/LanguageLink.vue";
 import { useSite } from "@/composables/useSite";
 import { GUIDE_URL, MIROAR_URL, RELEASES_URL, REPOSITORY_URL } from "@/utils/links";
-import { otherLocale, urlOf } from "@/utils/locale";
 
-const { locale, text } = useSite();
-const target = otherLocale(locale);
+const { text } = useSite();
 </script>
 
 <template>
@@ -16,7 +15,7 @@ const target = otherLocale(locale);
       <a :href="RELEASES_URL">{{ text.footer.releases }}</a>
       <a :href="REPOSITORY_URL">{{ text.footer.code }}</a>
       <a :href="MIROAR_URL">Miroar</a>
-      <a :href="urlOf(target)" :hreflang="target" :lang="target">{{ text.nav.language }}</a>
+      <language-link>{{ text.nav.language }}</language-link>
     </div>
   </footer>
 </template>

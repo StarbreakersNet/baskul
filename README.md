@@ -469,7 +469,9 @@ yarn build               # site/dist, une page toute prête par langue
 
 Ses textes sont dans `site/src/locales/`. Il montre des dessins plutôt que des captures, qui vieilliraient à chaque version. Tout est dessiné par une seule ligne de 640 points, qui passe d'un dessin au suivant : l'histoire suit le défilement (`site/src/utils/story/`), les démonstrations sont dans `site/src/utils/line/`. `site/public/preview.jpg` est l'image montrée par les applications où l'adresse est partagée.
 
-Le workflow `site`, lancé à la main, le met en ligne sur GitHub Pages (réglages du dépôt : Pages > Source > GitHub Actions). Un merge ne met rien en ligne.
+L'adresse principale ouvre la page française si le navigateur préfère le français. La langue choisie dans le menu est retenue et passe avant ; `/fr/` ne redirige jamais.
+
+Le workflow `site` le met en ligne sur GitHub Pages à chaque push sur `main` qui touche `site/`, ou à la main (réglages du dépôt : Pages > Source > GitHub Actions). L'adresse vient de ces réglages, elle n'est écrite nulle part dans le code. Les téléchargements visent `releases/latest/download/` : si un fichier de release change de nom, mettre à jour `site/src/utils/links.ts`.
 
 ---
 
