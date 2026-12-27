@@ -145,11 +145,15 @@
       "systems": [
         {
           "title": "Sur Windows",
-          "steps": ["Cliquez sur Informations complémentaires", "Puis sur Exécuter quand même"]
+          "steps": [
+            "Ouvrez l'installateur, puis cliquez sur Informations complémentaires",
+            "Cliquez ensuite sur Exécuter quand même"
+          ]
         },
         {
           "title": "Sur macOS",
           "steps": [
+            "Glissez Baskul sur Applications, puis ouvrez-le depuis ce dossier",
             "Fermez le message, puis ouvrez Réglages Système",
             "Dans Confidentialité et sécurité, cliquez sur Ouvrir quand même"
           ]

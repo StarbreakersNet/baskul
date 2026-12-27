@@ -145,11 +145,12 @@
       "systems": [
         {
           "title": "On Windows",
-          "steps": ["Click More info", "Then Run anyway"]
+          "steps": ["Open the installer, then click More info", "Next, click Run anyway"]
         },
         {
           "title": "On macOS",
           "steps": [
+            "Drag Baskul onto Applications, then open it from that folder",
             "Close the message, then open System Settings",
             "In Privacy & Security, click Open Anyway"
           ]
