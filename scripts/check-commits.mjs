@@ -4,7 +4,7 @@
 import { execFileSync } from "node:child_process";
 
 const TYPES = ["feat", "fix", "perf", "refactor", "style", "test", "docs", "build", "ci", "chore", "revert"];
-const SCOPES = ["core", "desktop", "windows", "macos", "linux", "app", "front", "i18n", "deps", "release"];
+const SCOPES = ["core", "desktop", "windows", "macos", "linux", "app", "front", "i18n", "site", "deps", "release"];
 const MAX_LENGTH = 72;
 const HEADER = new RegExp(`^(${TYPES.join("|")})(\\((${SCOPES.join("|")})\\))?!?: \\S`);
 

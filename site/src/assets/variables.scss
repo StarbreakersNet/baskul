@@ -1,0 +1,22 @@
+$ink: #1d0f63;
+$violet: #5b36e8;
+$deep: #2d168f;
+$lavender: #dcd6ff;
+$pale: #efebff;
+$paper: #f7f4ff;
+$coral: #ff7d5c;
+$peach: #ffe0d6;
+$sun: #ffd166;
+$night: #170b52;
+$dusk: #3b1140;
+
+$medium: 1000px;
+$narrow: 900px;
+
+$gutter: max(5vw, 20px);
+$page-width: 1240px;
+$section-gap: clamp(56px, 9vh, 96px);
+$column-gap: clamp(30px, 6vw, 90px);
+
+$title-font: "Gabarito Variable", "Figtree Variable", system-ui, sans-serif;
+$text-font: "Figtree Variable", system-ui, sans-serif;
