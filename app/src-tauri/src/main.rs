@@ -193,12 +193,13 @@ async fn test_arrival_command(command: String) -> Result<Value, Error> {
     call("POST", "/api/arrival/test", Some(json!({ "command": command }))).await
 }
 
-/// Mises à jour : `check` ou `install` (installation puis redémarrage).
+/// `install`, `goBack` et `installAll` redémarrent Baskul.
 #[tauri::command]
 async fn update_action(action: String) -> Result<Value, Error> {
     let path = match action.as_str() {
         "check" => "/api/update/check",
         "install" => "/api/update/install",
+        "goBack" => "/api/update/go-back",
         "installAll" => "/api/update/install-all",
         _ => return Err(Error::Refused(format!("action inconnue : {action}"))),
     };

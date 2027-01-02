@@ -252,6 +252,9 @@ pub fn prepare() -> Prepared {
     };
     logging::init(config::log_dir().join("baskul.log"), level, args.console);
     log::info!("Baskul {VERSION} ({}) — configuration : {}", std::env::consts::OS, path.display());
+    for key in config::unknown_keys(&path) {
+        log::warn!("configuration : clé inconnue ignorée : {key}");
+    }
     if let Err(e) = api::start(&path) {
         log::error!("{e}");
     }

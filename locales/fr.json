@@ -58,7 +58,8 @@
       "manualPrimary": "la machine principale doit être mise à jour à la main",
       "primaryUnreachable": "pas de réponse de la machine principale",
       "alreadyRunning": "une mise à jour est déjà en cours",
-      "stopped": "échec sur {names} : la mise à jour a été arrêtée"
+      "stopped": "échec sur {names} : la mise à jour a été arrêtée",
+      "noOlderVersion": "aucune version plus ancienne à installer"
     }
   },
   "app": {
@@ -548,6 +549,19 @@
         "manual": "À mettre à jour sur place",
         "failed": "Échec",
         "stopped": "Pas installée"
+      },
+      "goBack": {
+        "label": "Version installée",
+        "keep": {
+          "stable": "Vous gardez la {version} jusqu'à la prochaine version stable.",
+          "beta": "Vous gardez la {version} jusqu'à la prochaine beta plus récente."
+        },
+        "action": "Revenir à la {version} maintenant",
+        "title": "Revenir à la {version} ?",
+        "text": "Baskul télécharge cette version, l'installe et redémarre. Vos réglages sont gardés.",
+        "others": "Les autres machines gardent leur version. Si elles doivent revenir aussi, commencez par les pilotées et finissez par la principale.",
+        "unsaved": "Vos modifications non enregistrées seront perdues.",
+        "confirm": "Revenir à la {version}"
       }
     },
     "splash": {

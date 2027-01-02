@@ -234,6 +234,14 @@ pub fn launch() -> Result<(), String> {
     }
 }
 
+/// Cette machine seulement.
+pub fn go_back() -> Result<(), String> {
+    if is_running() {
+        return Err(i18n::t("update.alreadyRunning"));
+    }
+    update::go_back()
+}
+
 // ---------------------------------------------------------------------------
 // Principale
 // ---------------------------------------------------------------------------

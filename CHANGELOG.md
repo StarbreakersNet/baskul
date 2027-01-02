@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/) and the v
 
 ## [Unreleased]
 
+### Added
+
+- "Go back to … now", in the advanced settings after leaving the beta or alpha channel: the latest version of the chosen channel is installed at once, on this computer only, settings kept
+
+### Changed
+
+- A setting that Baskul does not know in `config.toml` is ignored and reported in the log, instead of preventing it from starting
+
 ## [0.14.0] - 2026-12-27
 
 ### Added

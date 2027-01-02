@@ -34,6 +34,8 @@ export type UpdateInfo = UpdateState & {
   checkedAt: number | null;
   /** Installation automatique possible sur ce système */
   canInstall: boolean;
+  /** Dernière version du canal, quand celle installée vient d'un canal moins stable */
+  goBackVersion: string | null;
   /** Page des versions publiées */
   releases: string;
 };
