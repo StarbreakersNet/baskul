@@ -50,6 +50,9 @@ WaitFor "Baskul répond" { IsAnswering }
 Check "réglages créés" (Test-Path $settings)
 WaitFor "version corrigée dans la liste des applications" { (InstalledVersion) -eq $version }
 
+# Absente de certaines sessions Windows neuves
+if (-not (Test-Path $runKey)) { New-Item $runKey | Out-Null }
+
 # Un Baskul sorti du zip, lancé au démarrage de Windows, laisse la place à celui de l'installateur
 Set-ItemProperty $runKey Baskul "`"C:\Ancien dossier\baskul.exe`" $options"
 Run $Setup "/S"
