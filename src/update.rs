@@ -12,6 +12,7 @@ use crate::protocol::UpdateProgress;
 use crate::version::{Channel, Version, is_newer};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use std::cmp::Ordering;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::{Mutex, OnceLock};
@@ -24,6 +25,8 @@ const FIRST_CHECK: Duration = Duration::from_secs(30);
 const CHECK_EVERY: Duration = Duration::from_secs(6 * 3600);
 /// Fichier des empreintes publié avec chaque Release.
 const SUMS: &str = "SHA256SUMS";
+/// Les versions d'avant refusent le réglage `channel` et ne démarreraient pas.
+const OLDEST_GO_BACK: &str = "0.13.0";
 const NOT_PUBLISHED: &str = "aucune version publiée (dépôt introuvable ou privé)";
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -65,10 +68,12 @@ struct Shared {
     checked_at: Option<u64>,
     /// Archive téléchargée, prête à installer.
     archive: Option<PathBuf>,
+    go_back: Option<Release>,
     busy: bool,
 }
 
-static SHARED: Mutex<Shared> = Mutex::new(Shared { state: State::Idle, checked_at: None, archive: None, busy: false });
+static SHARED: Mutex<Shared> =
+    Mutex::new(Shared { state: State::Idle, checked_at: None, archive: None, go_back: None, busy: false });
 
 static CHANNEL: OnceLock<Channel> = OnceLock::new();
 
@@ -114,6 +119,7 @@ pub fn info() -> serde_json::Value {
     v["channel"] = serde_json::json!(channel());
     v["checkedAt"] = s.checked_at.into();
     v["canInstall"] = can_install().into();
+    v["goBackVersion"] = s.go_back.as_ref().map(|r| r.version.clone()).into();
     v["releases"] = format!("https://github.com/{REPO}/releases").into();
     v
 }
@@ -144,6 +150,10 @@ pub fn progress() -> UpdateProgress {
 /// heures.
 pub fn start_auto_check() {
     let _ = std::thread::Builder::new().name("baskul-update".into()).spawn(|| {
+        // Canal plus stable que la version en place : le retour se propose sans attendre.
+        if Version::parse(crate::VERSION).is_some_and(|v| !channel().accepts(v)) {
+            check(false);
+        }
         std::thread::sleep(FIRST_CHECK);
         loop {
             check(false);
@@ -220,10 +230,14 @@ fn reserve() -> Option<State> {
 
 /// Remplace la version `ready`, déjà téléchargée, si une plus récente est parue.
 fn refresh(ready: &str, channel: Channel) {
-    let newer = find_update(channel).unwrap_or_else(|e| {
-        log::warn!("recherche de mise à jour : {e}");
-        None
-    });
+    let newer = match find_update(channel) {
+        Ok(Found::Newer(release)) => Some(release),
+        Ok(_) => None,
+        Err(e) => {
+            log::warn!("recherche de mise à jour : {e}");
+            None
+        }
+    };
     let mut s = shared();
     s.checked_at = Some(now_ms());
     match newer {
@@ -237,15 +251,19 @@ fn refresh(ready: &str, channel: Channel) {
     }
 }
 
-fn search(manual: bool, channel: Channel) {
-    let result = find_update(channel);
+fn search(manual: bool, searched: Channel) {
+    let result = find_update(searched);
     {
         let mut s = shared();
         s.checked_at = Some(now_ms());
+        // La principale peut faire chercher sur un autre canal que celui de cette machine.
+        if let (Ok(found), true) = (&result, searched == channel()) {
+            s.go_back = found.go_back().filter(|r| r.asset.is_some() && can_install()).cloned();
+        }
     }
     match result {
-        Ok(Some(release)) => fetch(release),
-        Ok(None) => {
+        Ok(Found::Newer(release)) => fetch(release),
+        Ok(Found::GoBack(_) | Found::Nothing) => {
             if manual {
                 log::info!("Baskul est à jour ({})", crate::VERSION);
             }
@@ -280,6 +298,44 @@ fn fetch(release: Release) {
             finish(available);
         }
     }
+}
+
+/// Télécharge la version plus ancienne que propose le canal, l'installe et
+/// redémarre. Elle ne passe jamais par `State::Ready` : "Tout mettre à jour" la
+/// prendrait pour une nouvelle version.
+pub fn go_back() -> Result<(), String> {
+    let (release, asset) = {
+        let mut s = shared();
+        if s.busy || matches!(s.state, State::Installing { .. }) {
+            return Err(i18n::t("update.alreadyRunning"));
+        }
+        let found = s.go_back.clone().and_then(|r| r.asset.clone().map(|asset| (r, asset)));
+        let (release, asset) = found.ok_or_else(|| i18n::t("update.noOlderVersion"))?;
+        s.busy = true;
+        s.archive = None;
+        s.state = State::Downloading { version: release.version.clone(), done: 0, total: asset.size };
+        (release, asset)
+    };
+    std::thread::Builder::new()
+        .name("baskul-go-back".into())
+        .spawn(move || {
+            log::info!("retour à la version {}", release.version);
+            match download(&release, &asset) {
+                Ok(archive) => {
+                    finish(State::Installing { version: release.version.clone() });
+                    install_archive(&archive, &release.version, None);
+                }
+                Err(e) => {
+                    log::warn!("téléchargement de la version {} : {e}", release.version);
+                    finish(State::Error { message: e });
+                }
+            }
+        })
+        .map(drop)
+        .map_err(|e| {
+            finish(State::Error { message: e.to_string() });
+            e.to_string()
+        })
 }
 
 fn finish(state: State) {
@@ -339,7 +395,24 @@ fn asset_name() -> &'static str {
     }
 }
 
-fn find_update(channel: Channel) -> Result<Option<Release>, String> {
+#[derive(Debug, Clone, PartialEq)]
+enum Found {
+    Newer(Release),
+    /// Plus ancienne que celle en place, qui vient d'un canal moins stable.
+    GoBack(Release),
+    Nothing,
+}
+
+impl Found {
+    fn go_back(&self) -> Option<&Release> {
+        match self {
+            Found::GoBack(release) => Some(release),
+            _ => None,
+        }
+    }
+}
+
+fn find_update(channel: Channel) -> Result<Found, String> {
     let url = format!("https://api.github.com/repos/{REPO}/releases?per_page=100");
     let out = curl().args(["-H", "Accept: application/vnd.github+json", &url]).output().map_err(curl_missing)?;
     if !out.status.success() {
@@ -353,8 +426,7 @@ fn find_update(channel: Channel) -> Result<Option<Release>, String> {
     parse_releases(&String::from_utf8_lossy(&out.stdout), crate::VERSION, channel, asset_name())
 }
 
-/// La version la plus récente que `channel` accepte, si elle dépasse `current`.
-fn parse_releases(json: &str, current: &str, channel: Channel, asset: &str) -> Result<Option<Release>, String> {
+fn parse_releases(json: &str, current: &str, channel: Channel, asset: &str) -> Result<Found, String> {
     let releases: Vec<GhRelease> =
         serde_json::from_str(json).map_err(|e| format!("réponse de GitHub illisible : {e}"))?;
     if releases.is_empty() {
@@ -365,7 +437,16 @@ fn parse_releases(json: &str, current: &str, channel: Channel, asset: &str) -> R
         .filter_map(|r| Some((r.version()?, r)))
         .filter(|(version, _)| channel.accepts(*version))
         .max_by_key(|(version, _)| *version);
-    Ok(newest.map(|(_, r)| r.into_release(asset)).filter(|r| is_newer(&r.version, current)))
+    let (Some((version, release)), Some(current)) = (newest, Version::parse(current)) else {
+        return Ok(Found::Nothing);
+    };
+    let can_go_back =
+        !channel.accepts(current) && Version::parse(OLDEST_GO_BACK).is_some_and(|oldest| version >= oldest);
+    Ok(match version.cmp(&current) {
+        Ordering::Greater => Found::Newer(release.into_release(asset)),
+        Ordering::Less if can_go_back => Found::GoBack(release.into_release(asset)),
+        _ => Found::Nothing,
+    })
 }
 
 impl GhRelease {
@@ -516,40 +597,44 @@ pub fn install(settings: Option<PathBuf>) -> Result<(), String> {
         s.state = State::Installing { version: version.clone() };
         (archive, version)
     };
-    let _ = std::thread::Builder::new().name("baskul-update-install".into()).spawn(move || {
-        log::info!("installation de la version {version}…");
-        // Chemin d'origine, relevé avant que l'installation ne déplace le
-        // programme en cours : c'est lui qu'il faudra relancer.
-        let exe = std::env::current_exe();
-        let result = if cfg!(target_os = "macos") { install_macos(&archive) } else { install_files(&archive) };
-        match result {
-            Ok(()) => {
-                log::info!("version {version} installée : redémarrage");
-                if let Ok(exe) = exe {
-                    crate::platform::set_relaunch_exe(exe);
-                }
-                if settings.is_some() {
-                    let _ = std::fs::write(reopen_marker(), b"");
-                }
-                crate::api::request_restart();
+    let _ = std::thread::Builder::new()
+        .name("baskul-update-install".into())
+        .spawn(move || install_archive(&archive, &version, settings));
+    Ok(())
+}
+
+fn install_archive(archive: &Path, version: &str, settings: Option<PathBuf>) {
+    log::info!("installation de la version {version}…");
+    // Chemin d'origine, relevé avant que l'installation ne déplace le
+    // programme en cours : c'est lui qu'il faudra relancer.
+    let exe = std::env::current_exe();
+    let result = if cfg!(target_os = "macos") { install_macos(archive) } else { install_files(archive) };
+    match result {
+        Ok(()) => {
+            log::info!("version {version} installée : redémarrage");
+            if let Ok(exe) = exe {
+                crate::platform::set_relaunch_exe(exe);
             }
-            Err(e) => {
-                log::error!("installation de la mise à jour impossible : {e}");
-                let url = format!("https://github.com/{REPO}/releases/tag/{version}");
-                {
-                    let mut s = shared();
-                    s.archive = None;
-                    s.state = State::Error { message: format!("installation impossible : {e} — {url}") };
-                }
-                // La fenêtre de réglages s'est fermée : elle revient avec l'erreur.
-                if let Some(path) = settings {
-                    std::thread::sleep(Duration::from_secs(1));
-                    crate::platform::open_settings(&path, false);
-                }
+            if settings.is_some() {
+                let _ = std::fs::write(reopen_marker(), b"");
+            }
+            crate::api::request_restart();
+        }
+        Err(e) => {
+            log::error!("installation de la mise à jour impossible : {e}");
+            let url = format!("https://github.com/{REPO}/releases/tag/{version}");
+            {
+                let mut s = shared();
+                s.archive = None;
+                s.state = State::Error { message: format!("installation impossible : {e} — {url}") };
+            }
+            // La fenêtre de réglages s'est fermée : elle revient avec l'erreur.
+            if let Some(path) = settings {
+                std::thread::sleep(Duration::from_secs(1));
+                crate::platform::open_settings(&path, false);
             }
         }
-    });
-    Ok(())
+    }
 }
 
 fn run(program: &str, args: &[&std::ffi::OsStr]) -> Result<(), String> {
@@ -704,7 +789,7 @@ mod tests {
                 {"name": "SHA256SUMS", "size": 300, "browser_download_url": "https://x/sums"}
             ]
         }]"#;
-        let parse_release = |json, current, asset| parse_releases(json, current, Channel::Stable, asset);
+        let parse_release = |json, current, asset| parse_releases(json, current, Channel::Stable, asset).map(newer);
         let r = parse_release(json, "0.7.0", "Baskul-Windows.zip").unwrap().unwrap();
         assert_eq!(r.version, "0.7.1");
         assert_eq!(r.notes, "Corrections");
@@ -726,8 +811,41 @@ mod tests {
         serde_json::json!(releases).to_string()
     }
 
+    fn newer(found: Found) -> Option<Release> {
+        match found {
+            Found::Newer(release) => Some(release),
+            _ => None,
+        }
+    }
+
     fn found(json: &str, current: &str, channel: Channel) -> Option<String> {
-        parse_releases(json, current, channel, "").unwrap().map(|r| r.version)
+        newer(parse_releases(json, current, channel, "").unwrap()).map(|r| r.version)
+    }
+
+    fn go_back_version(json: &str, current: &str, channel: Channel) -> Option<String> {
+        parse_releases(json, current, channel, "").unwrap().go_back().map(|r| r.version.clone())
+    }
+
+    #[test]
+    fn a_calmer_channel_offers_to_go_back() {
+        let json = published(&[("0.16.0-alpha.1", true), ("0.15.0-beta.2", true), ("0.14.0", false)]);
+        assert_eq!(go_back_version(&json, "0.15.0-beta.2", Channel::Stable).as_deref(), Some("0.14.0"));
+        assert_eq!(go_back_version(&json, "0.16.0-alpha.1", Channel::Beta).as_deref(), Some("0.15.0-beta.2"));
+        assert_eq!(go_back_version(&json, "0.15.0-beta.2", Channel::Beta), None);
+        // Stable retirée de GitHub : celle en place n'est pas à quitter.
+        assert_eq!(go_back_version(&json, "0.14.1", Channel::Stable), None);
+    }
+
+    #[test]
+    fn a_version_without_channels_is_not_offered() {
+        let json = published(&[("0.13.0-beta.1", true), ("0.12.2", false)]);
+        assert_eq!(go_back_version(&json, "0.13.0-beta.1", Channel::Stable), None);
+    }
+
+    #[test]
+    fn nothing_to_go_back_to_before_a_check() {
+        assert!(go_back().is_err());
+        assert_eq!(state(), State::Idle);
     }
 
     #[test]

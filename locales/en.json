@@ -58,7 +58,8 @@
       "manualPrimary": "the main computer must be updated by hand",
       "primaryUnreachable": "no answer from the main computer",
       "alreadyRunning": "an update is already in progress",
-      "stopped": "failed on {names}: the update was stopped"
+      "stopped": "failed on {names}: the update was stopped",
+      "noOlderVersion": "no older version to install"
     }
   },
   "app": {
@@ -548,6 +549,19 @@
         "manual": "Must be updated on site",
         "failed": "Failed",
         "stopped": "Not installed"
+      },
+      "goBack": {
+        "label": "Installed version",
+        "keep": {
+          "stable": "You keep {version} until the next stable version.",
+          "beta": "You keep {version} until the next newer beta."
+        },
+        "action": "Go back to {version} now",
+        "title": "Go back to {version}?",
+        "text": "Baskul downloads that version, installs it and restarts. Your settings are kept.",
+        "others": "The other computers keep their version. If they should go back too, start with the controlled ones and finish with the main one.",
+        "unsaved": "Your unsaved changes will be lost.",
+        "confirm": "Go back to {version}"
       }
     },
     "splash": {

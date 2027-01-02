@@ -10,6 +10,7 @@ import ArrivalCommand from "@/components/ArrivalCommand.vue";
 import ChoiceGroup from "@/components/ChoiceGroup.vue";
 import SettingGroup from "@/components/SettingGroup.vue";
 import SettingRow from "@/components/SettingRow.vue";
+import GoBackRow from "@/components/settings/GoBackRow.vue";
 import CommandList from "@/components/settings/CommandList.vue";
 import { useSettingsStore } from "@/stores/settings";
 import { useStatusStore } from "@/stores/status";
@@ -102,6 +103,7 @@ const commands = computed(() => {
           :options="channelOptions"
           @update:model-value="chooseChannel($event)" />
       </setting-row>
+      <go-back-row :channel="channel" />
       <setting-row :label="$t('settings.advanced.logLevel')">
         <h-select v-model:value="config.log.level" class="setting-field" :options="levelOptions" />
       </setting-row>

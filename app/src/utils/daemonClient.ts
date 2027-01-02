@@ -44,6 +44,7 @@ export const daemonClient = {
   testArrivalCommand: (command: string) => invoke<ArrivalTest>("test_arrival_command", { command }),
   checkUpdate: () => invoke<UpdateInfo>("update_action", { action: "check" }),
   installUpdate: () => invoke<UpdateInfo>("update_action", { action: "install" }),
+  goBack: () => invoke<UpdateInfo>("update_action", { action: "goBack" }),
   updateAll: () => invoke<UpdateAllInfo>("update_action", { action: "installAll" }),
   start: () => invoke("start_daemon"),
   windowButtonLayout: () => invoke<string | null>("window_button_layout"),

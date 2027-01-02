@@ -2,11 +2,13 @@ import { useDialog } from "naive-ui";
 import { useI18n } from "vue-i18n";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useSettingsStore } from "@/stores/settings";
+import { useStatusStore } from "@/stores/status";
 import { useUpdateStore } from "@/stores/update";
 
 /** Installe la mise à jour prête ; Baskul rouvre la fenêtre une fois redémarré */
 export function useUpdateInstall() {
   const settings = useSettingsStore();
+  const status = useStatusStore();
   const update = useUpdateStore();
   const dialog = useDialog();
   const { t } = useI18n();
@@ -41,5 +43,22 @@ export function useUpdateInstall() {
     confirmRestart(update.installAll);
   }
 
-  return { install, installAll };
+  function goBack(version: string) {
+    const lines = [t("update.goBack.text")];
+    if (status.status?.peers.length) {
+      lines.push(t("update.goBack.others"));
+    }
+    if (settings.isDirty) {
+      lines.push(t("update.goBack.unsaved"));
+    }
+    dialog.warning({
+      title: t("update.goBack.title", { version }),
+      content: lines.join(" "),
+      positiveText: t("update.goBack.confirm", { version }),
+      negativeText: t("common.cancel"),
+      onPositiveClick: () => void update.goBack(),
+    });
+  }
+
+  return { install, installAll, goBack };
 }

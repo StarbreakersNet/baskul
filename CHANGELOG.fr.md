@@ -4,6 +4,10 @@ La traduction française de [`CHANGELOG.md`](CHANGELOG.md), ligne pour ligne.
 
 ## [Unreleased]
 
+### Nouveautés
+
+- « Revenir à la … maintenant », dans les réglages avancés après avoir quitté le canal beta ou alpha : la dernière version du canal choisi s'installe tout de suite, sur cette machine seulement, réglages gardés
+
 ### Changements
 
 - Un réglage que Baskul ne connaît pas dans `config.toml` est ignoré et signalé dans le journal, au lieu de l'empêcher de démarrer

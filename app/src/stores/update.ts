@@ -16,6 +16,7 @@ export const useUpdateStore = defineStore("update", () => {
   const lastCheck = ref<UpdateInfo | null>(null);
   const checking = useLoader();
   const launching = useLoader();
+  const goingBack = useLoader();
 
   const info = computed<UpdateInfo | null>(() => statusStore.status?.update ?? lastCheck.value);
 
@@ -58,5 +59,28 @@ export const useUpdateStore = defineStore("update", () => {
     });
   }
 
-  return { info, all, isUpdatingAll, checking, launching, check, install, installAll };
+  /** Le téléchargement continue dans Baskul après la réponse, puis Baskul redémarre */
+  async function goBack() {
+    await goingBack.run(async () => {
+      try {
+        await daemonClient.goBack();
+        await statusStore.poll();
+      } catch (error) {
+        message.error(errorMessage(error));
+      }
+    });
+  }
+
+  return {
+    info,
+    all,
+    isUpdatingAll,
+    checking,
+    launching,
+    goingBack,
+    check,
+    install,
+    installAll,
+    goBack,
+  };
 });

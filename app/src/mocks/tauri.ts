@@ -2,7 +2,7 @@
 // Chargé par main.ts dans ce mode seulement, jamais dans le build. État choisi dans l'adresse :
 // ?state=connected|waiting|error|offline&role=primary|secondary&os=windows|macos|linux&welcome
 // &buttons=close,minimize,maximize: (boutons de fenêtre du bureau, sous Linux)
-// &update=ready|outdated|failed
+// &update=ready|outdated|failed|goback
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import type { InvokeArgs } from "@tauri-apps/api/core";
 import en from "@locales/en.json";
@@ -16,7 +16,7 @@ import type { LatencyInfo } from "@/types/Latency";
 import type { NetworkInfo } from "@/types/Network";
 import type { PairingState } from "@/types/Pairing";
 import type { ProfilesInfo } from "@/types/Profiles";
-import type { MachineUpdate, UpdateAllInfo, UpdateInfo } from "@/types/Update";
+import type { MachineUpdate, UpdateAllInfo, UpdateInfo, UpdateState } from "@/types/Update";
 import { i18n } from "@/utils/locale";
 
 type Scenario = "connected" | "waiting" | "error" | "offline";
@@ -32,6 +32,7 @@ interface MockState {
   activity: ActivityEvent[];
   activityVersion: number;
   updateAllStartedAt: number | null;
+  goBackStartedAt: number | null;
 }
 
 const VERSION = "0.10.0";
@@ -43,6 +44,7 @@ const START_MS = 1200;
 const PAIRING_MS = 4000;
 const INSTALL_MS = 4000;
 const NEW_VERSION = "0.11.0";
+const BETA_VERSION = "0.11.0-beta.2";
 const DOWNLOAD_MS = 5000;
 const DOWNLOAD_SIZE = 9_000_000;
 
@@ -181,16 +183,31 @@ function connectionOf(state: MockState) {
   };
 }
 
-function updateInfo(): UpdateInfo {
-  const isReady = param("update") === "ready" || param("update") === "failed";
+function installedVersion() {
+  return param("update") === "goback" ? BETA_VERSION : VERSION;
+}
+
+function updateState(state: MockState): UpdateState {
+  if (param("update") === "ready" || param("update") === "failed") {
+    return { state: "ready", version: NEW_VERSION, notes: "", url: "" };
+  }
+  if (state.goBackStartedAt) {
+    const done = (Date.now() - state.goBackStartedAt) / DOWNLOAD_MS;
+    return done < 1
+      ? { state: "downloading", version: VERSION, done: done * DOWNLOAD_SIZE, total: DOWNLOAD_SIZE }
+      : { state: "installing", version: VERSION };
+  }
+  return { state: "upToDate" };
+}
+
+function updateInfo(state: MockState): UpdateInfo {
   return {
-    ...(isReady
-      ? { state: "ready", version: NEW_VERSION, notes: "", url: "" }
-      : { state: "upToDate" }),
-    current: VERSION,
+    ...updateState(state),
+    current: installedVersion(),
     channel: "stable",
     checkedAt: Date.now() - 3_600_000,
     canInstall: true,
+    goBackVersion: installedVersion() === BETA_VERSION ? VERSION : null,
     releases: "https://github.com/StarbreakersNet/baskul/releases",
   };
 }
@@ -239,7 +256,7 @@ function updateAllInfo(state: MockState): UpdateAllInfo {
     available:
       hasPeers &&
       (phase === "idle" || !!failed) &&
-      (outdated.length > 0 || updateInfo().state === "ready"),
+      (outdated.length > 0 || updateInfo(state).state === "ready"),
     outdated,
     phase: failed ? "failed" : phase,
     version: NEW_VERSION,
@@ -252,7 +269,10 @@ function updateAction(state: MockState, action: unknown) {
   if (action === "installAll") {
     state.updateAllStartedAt = Date.now();
   }
-  return action === "installAll" ? updateAllInfo(state) : updateInfo();
+  if (action === "goBack") {
+    state.goBackStartedAt = Date.now();
+  }
+  return action === "installAll" ? updateAllInfo(state) : updateInfo(state);
 }
 
 function offlineError(): CommandError {
@@ -275,9 +295,9 @@ function status(state: MockState): DaemonStatus {
     active_peer: connection.connected.length ? state.activePeer : null,
     name: state.config.name || HOSTNAME,
     role: state.config.role,
-    version: VERSION,
+    version: installedVersion(),
     started: state.started,
-    update: updateInfo(),
+    update: updateInfo(state),
     update_all: updateAllInfo(state),
     activity: state.activityVersion,
     edges_paused_by: null,
@@ -293,7 +313,7 @@ function info(state: MockState): DaemonInfo {
     os: osFromUrl(state.config.role),
     hostname: HOSTNAME,
     address: ADDRESS,
-    version: VERSION,
+    version: installedVersion(),
     exe: "/usr/bin/baskul",
   };
 }
@@ -568,6 +588,7 @@ export function installTauriMock() {
     activity: sampleActivity(role),
     activityVersion: 1,
     updateAllStartedAt: null,
+    goBackStartedAt: null,
   };
   state.profiles = { Bureau: copyAsJson(state.config) };
   mockSystem(osFromUrl(role));
