@@ -4,6 +4,10 @@ La traduction française de [`CHANGELOG.md`](CHANGELOG.md), ligne pour ligne.
 
 ## [Unreleased]
 
+### Changements
+
+- Un réglage que Baskul ne connaît pas dans `config.toml` est ignoré et signalé dans le journal, au lieu de l'empêcher de démarrer
+
 ## [0.14.0] - 2026-12-27
 
 ### Nouveautés

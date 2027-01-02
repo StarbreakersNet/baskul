@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/) and the v
 
 ## [Unreleased]
 
+### Changed
+
+- A setting that Baskul does not know in `config.toml` is ignored and reported in the log, instead of preventing it from starting
+
 ## [0.14.0] - 2026-12-27
 
 ### Added

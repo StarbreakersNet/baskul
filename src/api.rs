@@ -628,7 +628,7 @@ fn config_info(path: &Path) -> Value {
 }
 
 fn save(path: &Path, body: &[u8]) -> Result<(), String> {
-    let cfg: Config = serde_json::from_slice(body).map_err(|e| format!("données reçues invalides : {e}"))?;
+    let cfg = Config::from_json(body)?;
     cfg.validate()?;
     let old = match std::fs::read_to_string(path) {
         Ok(t) => t,

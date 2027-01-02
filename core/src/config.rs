@@ -111,7 +111,7 @@ pub enum MediaKeys {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
 pub struct NetworkCfg {
     /// (Machine pilotée) Adresse de la machine principale ; vide : découverte
     /// automatique.
@@ -140,7 +140,7 @@ impl Default for NetworkCfg {
 
 /// (Machine principale) Grille des machines.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
 pub struct LayoutCfg {
     /// Pilotées placées sur la grille ; la principale est en (0, 0).
     pub machines: Vec<MachineCfg>,
@@ -148,7 +148,6 @@ pub struct LayoutCfg {
 
 /// Une pilotée sur la grille.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct MachineCfg {
     /// Nom de la pilotée (son "Nom affiché").
     pub name: String,
@@ -161,7 +160,7 @@ pub struct MachineCfg {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
 pub struct ScreenCfg {
     /// Bascule en poussant la souris contre le bord de l'écran.
     pub edge_switching: bool,
@@ -184,7 +183,7 @@ impl Default for ScreenCfg {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
 pub struct ActivityCfg {
     /// Activité partagée : cette machine reste active (écran allumé, statut
     /// "actif" dans les messageries) tant que l'utilisateur l'est sur une
@@ -202,7 +201,7 @@ impl Default for ActivityCfg {
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
 pub struct ArrivalCfg {
     /// Commande qui choisit où le curseur arrive sur cette machine, lancée par
     /// le shell (voir `arrival.rs`) ; vide : dernière position.
@@ -212,7 +211,7 @@ pub struct ArrivalCfg {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
 pub struct UpdatesCfg {
     /// Recherche les nouvelles versions (au démarrage puis toutes les six
     /// heures) et les télécharge ; un redémarrage les installe.
@@ -229,7 +228,7 @@ impl Default for UpdatesCfg {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
 pub struct MouseCfg {
     pub speed: f64,
 }
@@ -241,7 +240,7 @@ impl Default for MouseCfg {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
 pub struct ScrollCfg {
     pub mode: ScrollMode,
     pub lines_per_notch: f64,
@@ -275,7 +274,7 @@ impl Default for ScrollCfg {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
 pub struct ButtonsCfg {
     pub side_buttons: SideButtonsMode,
     /// Ancien réglage (inversion des boutons 4 et 5), retiré : encore accepté
@@ -291,7 +290,7 @@ impl Default for ButtonsCfg {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
 pub struct KeyboardCfg {
     pub iso_swap: IsoSwap,
     pub media_keys: MediaKeys,
@@ -305,7 +304,7 @@ impl Default for KeyboardCfg {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
 pub struct ClipboardCfg {
     pub enabled: bool,
     pub images: bool,
@@ -334,7 +333,7 @@ impl Default for ClipboardCfg {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
 pub struct HotkeysCfg {
     pub switch_to_secondary: String,
     pub return_to_primary: String,
@@ -397,7 +396,7 @@ pub enum Background {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
 pub struct UiCfg {
     pub theme: Theme,
     pub language: Language,
@@ -425,7 +424,7 @@ impl Default for UiCfg {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
 pub struct LogCfg {
     pub level: String,
 }
@@ -437,7 +436,6 @@ impl Default for LogCfg {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct Config {
     pub role: RoleCfg,
     #[serde(default)]
@@ -528,6 +526,21 @@ pub struct Settings {
 impl Config {
     pub fn parse(text: &str) -> Result<Config, String> {
         toml::from_str(&straight_quotes(text)).map_err(|e| format!("configuration invalide : {e}"))
+    }
+
+    /// Contrairement à [`Config::parse`], refuse une clé inconnue : rien n'est
+    /// enregistré à moitié.
+    pub fn from_json(body: &[u8]) -> Result<Config, String> {
+        let mut unknown = Vec::new();
+        let cfg = serde_ignored::deserialize(&mut serde_json::Deserializer::from_slice(body), |key| {
+            unknown.push(key.to_string());
+        })
+        .map_err(|e| format!("données reçues invalides : {e}"))?;
+        if unknown.is_empty() {
+            Ok(cfg)
+        } else {
+            Err(format!("données reçues invalides : réglage inconnu : {}", unknown.join(", ")))
+        }
     }
 
     pub fn validate(&self) -> Result<Settings, String> {
@@ -1159,9 +1172,33 @@ pub fn load_or_create(path: &Path) -> Result<(Config, bool), String> {
     Ok((Config::parse(text)?, false))
 }
 
+pub fn unknown_keys(path: &Path) -> Vec<String> {
+    std::fs::read_to_string(path).map(|text| unknown_keys_in(&text)).unwrap_or_default()
+}
+
+fn unknown_keys_in(text: &str) -> Vec<String> {
+    let text = straight_quotes(text.trim_start_matches('\u{feff}'));
+    let mut keys = Vec::new();
+    if let Ok(document) = toml::Deserializer::parse(&text) {
+        let _: Result<Config, _> = serde_ignored::deserialize(document, |key| keys.push(key.to_string()));
+    }
+    keys
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_setting_from_a_newer_version_is_ignored() {
+        let text = default_config_text("primary", "abcd-efgh-jkmn-pqrs");
+        assert!(unknown_keys_in(&text).is_empty());
+        let newer = format!("{text}\n[later]\nmode = 1\n").replace("[updates]\n", "[updates]\nlater = true\n");
+        assert!(Config::parse(&newer).unwrap().validate().is_ok());
+        let mut keys = unknown_keys_in(&newer);
+        keys.sort();
+        assert_eq!(keys, ["later", "updates.later"]);
+    }
 
     #[test]
     fn template_parses_and_validates() {
@@ -1244,7 +1281,7 @@ mod tests {
         let bad = default_config_text("secondary", "court");
         assert!(Config::parse(&bad).unwrap().validate().is_err());
         let typo = default_config_text("primary", "abcd-efgh-jkmn-pqrs").replace("[mouse]\n", "[mouse]\nsped = 2\n");
-        assert!(Config::parse(&typo).is_err());
+        assert_eq!(unknown_keys_in(&typo), ["mouse.sped"]);
     }
 
     #[test]
