@@ -320,7 +320,11 @@ onBeforeUnmount(() => resizeObserver?.disconnect());
 
 .side-menu-version {
   margin-left: auto;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  text-align: right;
+  white-space: normal;
 }
 
 .side-menu--collapsed {
