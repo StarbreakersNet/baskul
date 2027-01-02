@@ -51,7 +51,7 @@ jobs:
       release_profile: true
       native_tests: true
       has_release_plan: true
-    # Certificat de signature macOS
+    # Certificat de signature
     secrets: inherit
 
   publish:

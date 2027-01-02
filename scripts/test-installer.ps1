@@ -38,6 +38,7 @@ function IsAnswering { (Start-Process $installed -ArgumentList "status" -Wait -P
 
 Run $Setup "/S"
 Check "le programme installé est celui du zip" ((Get-FileHash $installed).Hash -eq (Get-FileHash $Exe).Hash)
+Check "signature intacte" ((Get-AuthenticodeSignature $installed).Status -ne "HashMismatch")
 Check "raccourci dans le menu Démarrer" (Test-Path $shortcut)
 $version = InstalledVersion
 Check "Windows connaît l'app" $version
