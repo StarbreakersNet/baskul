@@ -131,7 +131,38 @@ jobs:
           restore-keys: yarn-windows-
       - if: inputs.native_tests
         run: cargo test -p baskul-core -p baskul-desktop
+      # Importée sans -Exportable : le code des dépendances, exécuté par la compilation, ne peut pas
+      # copier la clé
+      - name: Signing certificate
+        shell: pwsh
+        env:
+          CERT_PFX: ${{ secrets.MACOS_CERTIFICATE }}
+          CERT_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+        run: |
+          if (-not $env:CERT_PFX) {
+            Write-Output "::warning::MACOS_CERTIFICATE secret missing: the app and its installer are not signed"
+            exit 0
+          }
+          $pfx = "$env:RUNNER_TEMP\baskul.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:CERT_PFX))
+          $password = ConvertTo-SecureString $env:CERT_PASSWORD -AsPlainText -Force
+          $certificate = Import-PfxCertificate $pfx -CertStoreLocation Cert:\CurrentUser\My -Password $password
+          Remove-Item $pfx
+          if ($certificate.NotAfter -lt (Get-Date)) {
+            Write-Output "::warning::MACOS_CERTIFICATE expired on $($certificate.NotAfter): the app and its installer are not signed"
+            exit 0
+          }
+          "CODESIGN_IDENTITY=$($certificate.Thumbprint)" >> $env:GITHUB_ENV
       - run: ./scripts/build-windows.ps1 -Installer
+      # "UnknownError" est normal : Windows ne reconnaît pas l'autorité d'un certificat auto-signé.
+      # Du certificat, seule l'empreinte va dans ce journal, qui est public
+      - name: Signature
+        shell: pwsh
+        run: |
+          Get-AuthenticodeSignature dist/Baskul/baskul.exe, dist/Baskul-Windows-Setup.exe |
+            Format-List Path, Status,
+              @{ Name = "Certificate"; Expression = { $_.SignerCertificate.Thumbprint } },
+              @{ Name = "Timestamp"; Expression = { $_.TimeStamperCertificate.Subject } }
       # Pas pour une version publiée, dont la compilation doit rester courte
       - name: Install and remove Baskul
         if: github.event_name == 'workflow_dispatch' && !inputs.has_release_plan

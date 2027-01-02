@@ -39,7 +39,7 @@ jobs:
       release_profile: true
       native_tests: true
       ref: ${{ needs.arrived.outputs.commit }}
-    # Certificat de signature macOS
+    # Certificat de signature
     secrets: inherit
 
   publish:

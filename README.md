@@ -69,7 +69,7 @@ Les vérifications (workflow **checks** : format, lint, changelogs, tests, types
 - **macOS** : une image dont la fenêtre montre l'app et le dossier Applications. L'app y est signée comme celle du zip, l'image ne l'est pas. `scripts/test-dmg.sh` compare les deux apps à chaque build.
 - **Images** : `brand/installer/`, voir [`docs/identite.md`](docs/identite.md).
 
-#### Certificat de signature macOS
+#### Certificat de signature
 
 Pour que macOS garde les autorisations de Baskul (Accessibilité, Surveillance de l'entrée) d'une version à l'autre, toutes les versions doivent être signées avec **le même certificat**. Il suffit d'un certificat auto-signé, gratuit, créé une seule fois sur un Mac :
 
@@ -82,6 +82,8 @@ Pour que macOS garde les autorisations de Baskul (Accessibilité, Surveillance d
 4. Dans *Settings → Secrets and variables → Actions* du dépôt, créez `MACOS_CERTIFICATE` (le texte copié) et `MACOS_CERTIFICATE_PASSWORD` (le mot de passe).
 
 Gardez ce certificat précieusement, et nulle part ailleurs que dans votre trousseau et ces secrets : il permet de signer une app qui hériterait des autorisations de Baskul. S'il est perdu ou changé, macOS redemandera les autorisations une fois. Sans ces secrets, le CI signe « ad hoc » (avertissement dans l'exécution), et macOS redemande les autorisations à chaque mise à jour.
+
+Le même certificat signe `baskul.exe` et l'installateur de Windows : toutes les versions ont le même éditeur. Les avertissements de SmartScreen restent, Windows ne fait confiance qu'aux certificats d'une autorité reconnue. Une fois le certificat expiré (un an après sa création), les fichiers de Windows ne sont plus signés, avec un avertissement dans l'exécution.
 
 ### Compiler soi-même
 
@@ -386,7 +388,7 @@ Peu après son démarrage, puis toutes les six heures, Baskul cherche une nouvel
 
 **Après une mise à jour, macOS ne réagit plus.** Si la nouvelle version n'est pas signée avec le même certificat que l'ancienne (passage depuis la 0.7.1 ou une version antérieure, compilation personnelle…), macOS la considère comme une autre app : l'ancienne autorisation reste cochée dans les Réglages, mais ne vaut plus rien. Au premier lancement d'une nouvelle version, Baskul la fait oublier à macOS puis la redemande : activez **Baskul** dans *Accessibilité* (et *Surveillance de l'entrée* sur une principale), et Baskul redémarre tout seul. Si rien ne se passe, choisissez **Autoriser Baskul (Accessibilité)…** dans le menu de l'icône. En dernier recours, supprimez Baskul de la liste (bouton **−**), puis ajoutez-la à nouveau (**+**).
 
-Pour éviter cette manipulation avec vos compilations locales, signez-les toujours avec le même certificat (voir [Certificat de signature macOS](#certificat-de-signature-macos)) : `CODESIGN_IDENTITY="Baskul" ./scripts/build-macos.sh`.
+Pour éviter cette manipulation avec vos compilations locales, signez-les toujours avec le même certificat (voir [Certificat de signature](#certificat-de-signature)) : `CODESIGN_IDENTITY="Baskul" ./scripts/build-macos.sh`.
 
 **Win + L verrouille la principale Windows, même quand le curseur est sur une pilotée.** C'est une limite de Windows, comme Ctrl + Alt + Suppr : ces combinaisons ne peuvent pas être interceptées. Baskul relâche alors tout proprement.
 
